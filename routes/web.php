@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminFakultasProdiController;
 use App\Http\Controllers\AdminMesinLabController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\Auth\PasswordChangeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LaboranAntreanController;
@@ -51,6 +52,10 @@ Route::middleware('auth')->group(function () {
     Route::put('/profil', [ProfileController::class, 'update'])->name('profil.update');
     Route::get('/profil/prodi', [ProfileController::class, 'prodiByFakultas'])->name('profil.prodi');
     Route::get('/profil/identitas/preview', [ProfileController::class, 'previewIdentitas'])->name('profil.identitas.preview');
+
+    // Pengaturan Keamanan Akun: Ubah Kata Sandi (Admin, Laboran, Pemohon)
+    Route::get('/pengaturan/kata-sandi', [PasswordChangeController::class, 'edit'])->name('password.change.edit');
+    Route::put('/pengaturan/kata-sandi', [PasswordChangeController::class, 'update'])->name('password.change.update');
 
     // PBI-07, PBI-08, PBI-09, & PBI-14: Pengajuan, Resi E-Ticket, Timeline, & Unduh LHU
     Route::middleware('not_suspended')->group(function () {

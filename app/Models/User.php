@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\TelyujiResetPasswordNotification;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -129,6 +130,17 @@ class User extends Authenticatable
         }
 
         return route('home');
+    }
+
+    /**
+     * Kirim notifikasi atur ulang kata sandi berbahasa Indonesia bermerek Telyuji.
+     *
+     * @param  string  $token
+     * @return void
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new TelyujiResetPasswordNotification($token));
     }
 
     public function tiketPengujian()
