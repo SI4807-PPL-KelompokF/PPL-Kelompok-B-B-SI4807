@@ -48,6 +48,7 @@ trait ValidatesTelkomCampusAuth
         if ($includePassword) {
             $messages['password.min'] = 'Kata sandi minimal harus 8 karakter.';
             $messages['password.regex'] = 'Kata sandi wajib mengandung kombinasi huruf kecil, huruf besar, dan simbol.';
+            $messages['password.confirmed'] = 'Konfirmasi kata sandi tidak cocok dengan kata sandi baru.';
         }
 
         return $messages;
