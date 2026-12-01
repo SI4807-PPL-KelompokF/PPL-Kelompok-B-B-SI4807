@@ -165,6 +165,18 @@
                                 <span dusk="header-role-badge" class="tu-chip {{ Auth::user()->roleChipClass() }}">
                                     {{ Auth::user()->roleLabel() }}
                                 </span>
+                                @if (Route::has('password.change.edit'))
+                                    <a href="{{ route('password.change.edit') }}"
+                                       dusk="nav-change-password"
+                                       title="Ubah Kata Sandi"
+                                       aria-label="Ubah Kata Sandi"
+                                       class="inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors {{ request()->routeIs('password.change.*') ? 'border-racing-red bg-red-50 text-racing-red' : 'border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-950' }}">
+                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                            <rect x="4" y="11" width="16" height="10" rx="2"/>
+                                            <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke-linecap="round"/>
+                                        </svg>
+                                    </a>
+                                @endif
                                 <a href="{{ route('logout') }}"
                                    onclick="event.preventDefault(); document.getElementById('logout-form').submit();"
                                    class="tu-btn tu-btn--sm tu-btn--ghost">
@@ -280,6 +292,12 @@
                                 </a>
                             @endif
                         @endif
+                        @if (Route::has('password.change.edit'))
+                            <a href="{{ route('password.change.edit') }}" dusk="mobile-nav-change-password" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold {{ request()->routeIs('password.change.*') ? 'text-racing-red' : 'text-gray-900' }} transition-colors hover:text-tiger-flame">
+                                <span>Ubah Kata Sandi</span>
+                                <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                            </a>
+                        @endif
                     @endguest
                 </div>
             </nav>
@@ -351,6 +369,9 @@
                                 @if (Route::has('profil.show'))
                                     <a href="{{ route('profil.show') }}" class="tu-link block w-fit text-gray-700">Profil &amp; Validasi KTM</a>
                                 @endif
+                            @endif
+                            @if (Route::has('password.change.edit'))
+                                <a href="{{ route('password.change.edit') }}" class="tu-link block w-fit text-gray-700">Ubah Kata Sandi</a>
                             @endif
                         @endguest
                     </nav>

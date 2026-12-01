@@ -30,6 +30,11 @@
                     <a href="{{ route('home') }}" class="tu-btn tu-btn--ghost tu-btn--sm">
                         <span>&larr; Dashboard</span>
                     </a>
+                    @if (Route::has('password.change.edit'))
+                        <a href="{{ route('password.change.edit') }}" dusk="btn-profil-ubah-sandi" class="tu-btn tu-btn--ghost tu-btn--sm">
+                            <span>Ubah Kata Sandi</span>
+                        </a>
+                    @endif
                     @if (Route::has('pengajuan.create'))
                         <a href="{{ route('pengajuan.create') }}" class="tu-btn tu-btn--sm">
                             <span>+ Buat Pengajuan</span>
