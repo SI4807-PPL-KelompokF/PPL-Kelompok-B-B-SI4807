@@ -211,3 +211,19 @@ Konfigurasi Environment Heroku (Config Vars):
 - APP_URL: `https://telyuji-02704c185fa1.herokuapp.com`
 - DATABASE_URL / JAWSDB_URL: Connection string MySQL dari JawsDB
 - LOG_CHANNEL: `errorlog`
+
+Konfigurasi SMTP Pengiriman Email (Lupa Kata Sandi):
+- `MAIL_MAILER`: `smtp`
+- `MAIL_HOST`: contoh `smtp-relay.brevo.com` (Brevo), `smtp.gmail.com` (Gmail App Password), atau `sandbox.smtp.mailtrap.io` (Mailtrap)
+- `MAIL_PORT`: `587` (atau `2525` untuk Mailtrap)
+- `MAIL_ENCRYPTION`: `tls`
+- `MAIL_USERNAME`: Username / email pengirim SMTP
+- `MAIL_PASSWORD`: SMTP Key / App Password (jangan commit nilai asli ke git)
+- `MAIL_TIMEOUT`: `15`
+- `MAIL_FROM_ADDRESS`: Email pengirim resmi (mis. `noreply@telyuji.telkomuniversity.ac.id`)
+- `MAIL_FROM_NAME`: `Telyuji`
+
+Contoh penerapan di Heroku CLI:
+```bash
+heroku config:set APP_NAME=Telyuji MAIL_MAILER=smtp MAIL_HOST=smtp-relay.brevo.com MAIL_PORT=587 MAIL_ENCRYPTION=tls MAIL_TIMEOUT=15 MAIL_FROM_ADDRESS=noreply@telyuji.telkomuniversity.ac.id MAIL_FROM_NAME=Telyuji MAIL_USERNAME=<username_smtp> MAIL_PASSWORD=<kunci_smtp>
+```
