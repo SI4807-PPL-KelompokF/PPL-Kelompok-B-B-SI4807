@@ -34,6 +34,11 @@
                         <span>Katalog Mesin</span>
                     </a>
                 @endif
+                @if (Route::has('admin.audit-trail.index'))
+                    <a href="{{ route('admin.audit-trail.index') }}" dusk="btn-dashboard-audit-trail" class="tu-btn tu-btn--ghost tu-btn--sm">
+                        <span>Audit Trail</span>
+                    </a>
+                @endif
             </div>
         </div>
 

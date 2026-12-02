@@ -93,6 +93,8 @@ class PengajuanUjiController extends Controller
                 'user_id' => $user->id,
                 'nama_aktor' => $user->displayName(),
                 'aksi' => AuditTrail::AKSI_PENGAJUAN,
+                'status_lama' => null,
+                'status_baru' => TiketPengujian::STATUS_MENUNGGU,
                 'berkas_lama' => null,
                 'berkas_baru' => "Resi-{$nomorTiket}.pdf",
                 'ukuran_bytes' => 1024,
