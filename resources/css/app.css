@@ -819,24 +819,9 @@
     background: #d1d5db;
     transition: transform .4s var(--ease), background-color .35s var(--ease);
   }
-  .tu-orb::after {
-    content: "";
-    position: absolute;
-    inset: -5px;
-    border-radius: 9999px;
-    border: 1.5px solid var(--sc);
-    opacity: 0;
-    transform: scale(.5);
-    transition: transform .45s var(--ease), opacity .35s var(--ease);
-  }
   .tu-step.is-active .tu-orb {
     background: var(--sc);
     transform: scale(1.25);
-  }
-  .tu-step.is-active .tu-orb::after {
-    opacity: .65;
-    transform: scale(1);
-    animation: tu-ping 2.2s var(--ease) infinite;
   }
   .tu-step.is-done .tu-orb {
     background: #111827;

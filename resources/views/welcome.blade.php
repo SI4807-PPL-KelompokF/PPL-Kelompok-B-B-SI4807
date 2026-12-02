@@ -471,8 +471,6 @@
             if (i === 0) {
                 return '' +
                     '<svg viewBox="0 0 160 160" class="w-full h-full overflow-visible" aria-hidden="true">' +
-                        '<circle cx="80" cy="80" r="64" fill="none" stroke="#f3f4f6" stroke-width="2"/>' +
-                        '<circle cx="80" cy="80" r="64" fill="none" stroke="#ed1e28" stroke-width="2" stroke-dasharray="14 22" class="tu-scene-spin"/>' +
                         '<g class="tu-scene-float">' +
                             '<rect x="38" y="34" width="60" height="82" rx="8" fill="#ffffff" stroke="#111827" stroke-width="2.5"/>' +
                             '<rect x="48" y="47" width="26" height="6" rx="3" fill="#ed1e28"/>' +
@@ -486,16 +484,14 @@
                         '</g>' +
                         '<g class="tu-scene-scan">' +
                             '<line x1="24" y1="68" x2="136" y2="68" stroke="#ed1e28" stroke-width="2.5" stroke-linecap="round"/>' +
-                            '<circle cx="24" cy="68" r="4" fill="#ed1e28" class="tu-scene-ping"/>' +
-                            '<circle cx="136" cy="68" r="4" fill="#ed1e28" class="tu-scene-ping"/>' +
+                            '<circle cx="24" cy="68" r="4" fill="#ed1e28"/>' +
+                            '<circle cx="136" cy="68" r="4" fill="#ed1e28"/>' +
                         '</g>' +
                     '</svg>';
             }
             if (i === 1) {
                 return '' +
                     '<svg viewBox="0 0 160 160" class="w-full h-full overflow-visible" aria-hidden="true">' +
-                        '<circle cx="80" cy="80" r="66" fill="none" stroke="#fde68a" stroke-width="2" stroke-dasharray="10 14" class="tu-scene-spin"/>' +
-                        '<circle cx="80" cy="80" r="52" fill="none" stroke="#f26a2d" stroke-width="2" stroke-dasharray="28 18" class="tu-scene-rev"/>' +
                         '<g class="tu-scene-float">' +
                             '<path d="M68 42h24M73 42v20l-21 36a10 10 0 008.6 15h38.8a10 10 0 008.6-15L87 62V42" fill="#ffffff" stroke="#111827" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
                             '<path d="M57 92h46l6 10a5 5 0 01-4.3 7.5H55.3A5 5 0 0151 102l6-10z" fill="#f7d488"/>' +
@@ -510,8 +506,6 @@
             if (i === 2) {
                 return '' +
                     '<svg viewBox="0 0 160 160" class="w-full h-full overflow-visible" aria-hidden="true">' +
-                        '<circle cx="80" cy="80" r="64" fill="none" stroke="#fef08a" stroke-width="2.5"/>' +
-                        '<circle cx="80" cy="80" r="64" fill="none" stroke="#b45309" stroke-width="2.5" stroke-dasharray="8 16" class="tu-scene-spin"/>' +
                         '<path d="M74 18h12v18l-3 12h-6l-3-12V18z" fill="#111827"/>' +
                         '<circle cx="80" cy="56" r="4.5" fill="#f26a2d" class="tu-scene-drop"/>' +
                         '<g class="tu-scene-float">' +
@@ -520,16 +514,14 @@
                             '<line x1="58" y1="80" x2="70" y2="80" stroke="#111827" stroke-width="2" stroke-linecap="round"/>' +
                             '<line x1="58" y1="92" x2="66" y2="92" stroke="#111827" stroke-width="2" stroke-linecap="round"/>' +
                             '<line x1="58" y1="104" x2="70" y2="104" stroke="#111827" stroke-width="2" stroke-linecap="round"/>' +
-                            '<circle cx="74" cy="112" r="3.5" fill="#ffffff" class="tu-scene-ping"/>' +
-                            '<circle cx="90" cy="103" r="2.5" fill="#ffffff" class="tu-scene-ping"/>' +
+                            '<circle cx="74" cy="112" r="3.5" fill="#ffffff"/>' +
+                            '<circle cx="90" cy="103" r="2.5" fill="#ffffff"/>' +
                         '</g>' +
                     '</svg>';
             }
             if (i === 3) {
                 return '' +
                     '<svg viewBox="0 0 160 160" class="w-full h-full overflow-visible" aria-hidden="true">' +
-                        '<circle cx="80" cy="80" r="66" fill="none" stroke="#eaefb1" stroke-width="3"/>' +
-                        '<circle cx="80" cy="80" r="66" fill="none" stroke="#111827" stroke-width="2" stroke-dasharray="16 20" class="tu-scene-rev"/>' +
                         '<rect x="30" y="42" width="100" height="76" rx="12" fill="#111827"/>' +
                         '<rect x="44" y="66" width="8" height="36" rx="4" fill="#eaefb1" class="tu-scene-wave"/>' +
                         '<rect x="60" y="54" width="8" height="48" rx="4" fill="#ed1e28" class="tu-scene-wave" style="animation-delay:.2s"/>' +
@@ -537,13 +529,11 @@
                         '<rect x="92" y="50" width="8" height="52" rx="4" fill="#e9f7ca" class="tu-scene-wave" style="animation-delay:.15s"/>' +
                         '<rect x="108" y="64" width="8" height="38" rx="4" fill="#f26a2d" class="tu-scene-wave" style="animation-delay:.35s"/>' +
                         '<path d="M36 82 Q 58 52, 80 82 T 124 82" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" class="tu-scene-draw"/>' +
-                        '<circle cx="124" cy="42" r="6" fill="#ed1e28" class="tu-scene-ping"/>' +
+                        '<circle cx="124" cy="42" r="6" fill="#ed1e28"/>' +
                     '</svg>';
             }
             return '' +
                 '<svg viewBox="0 0 160 160" class="w-full h-full overflow-visible" aria-hidden="true">' +
-                    '<circle cx="80" cy="80" r="66" fill="none" stroke="#bbf7d0" stroke-width="2.5" stroke-dasharray="12 12" class="tu-scene-spin"/>' +
-                    '<circle cx="80" cy="80" r="54" fill="none" stroke="#059669" stroke-width="1.75" stroke-dasharray="24 14" class="tu-scene-rev"/>' +
                     '<g class="tu-scene-float">' +
                         '<rect x="42" y="28" width="76" height="98" rx="10" fill="#ffffff" stroke="#111827" stroke-width="2.5"/>' +
                         '<rect x="54" y="42" width="32" height="6" rx="3" fill="#ed1e28"/>' +
@@ -555,8 +545,6 @@
                         '<circle cx="98" cy="96" r="18" fill="#e9f7ca" stroke="#059669" stroke-width="2.5"/>' +
                         '<path d="M90 96l5 5 11-11" fill="none" stroke="#065f46" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="tu-scene-draw"/>' +
                     '</g>' +
-                    '<circle cx="34" cy="48" r="4" fill="#059669" class="tu-scene-ping"/>' +
-                    '<circle cx="128" cy="112" r="4" fill="#ed1e28" class="tu-scene-ping"/>' +
                 '</svg>';
         }
 

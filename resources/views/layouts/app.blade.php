@@ -81,6 +81,12 @@
                                         Katalog Mesin
                                     </a>
                                 @endif
+                                @if (Route::has('admin.audit-trail.index'))
+                                    <a href="{{ route('admin.audit-trail.index') }}" dusk="nav-admin-audit-trail"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('admin.audit-trail.*') ? 'is-active' : '' }}">
+                                        Audit Trail
+                                    </a>
+                                @endif
                             @elseif (Auth::user()->isLaboran())
                                 @if (Route::has('laboran.antrean.index'))
                                     <a href="{{ route('laboran.antrean.index') }}" dusk="nav-laboran-antrean"
@@ -243,6 +249,12 @@
                                     <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
                                 </a>
                             @endif
+                            @if (Route::has('admin.audit-trail.index'))
+                                <a href="{{ route('admin.audit-trail.index') }}" dusk="mobile-nav-admin-audit-trail" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
+                                    <span>Audit Trail Sistem</span>
+                                    <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
                         @elseif (Auth::user()->isLaboran())
                             @if (Route::has('laboran.antrean.index'))
                                 <a href="{{ route('laboran.antrean.index') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
@@ -347,6 +359,9 @@
                                 @endif
                                 @if (Route::has('admin.mesin.index'))
                                     <a href="{{ route('admin.mesin.index') }}" class="tu-link block w-fit text-gray-700">Katalog Mesin Lab</a>
+                                @endif
+                                @if (Route::has('admin.audit-trail.index'))
+                                    <a href="{{ route('admin.audit-trail.index') }}" class="tu-link block w-fit text-gray-700">Audit Trail Sistem</a>
                                 @endif
                             @elseif (Auth::user()->isLaboran())
                                 @if (Route::has('laboran.antrean.index'))
