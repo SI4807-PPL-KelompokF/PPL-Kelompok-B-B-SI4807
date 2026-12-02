@@ -136,6 +136,8 @@ class DokumenHasilUjiService
                     ], $attributes));
                 }
 
+                $statusLama = $lockedTiket->status;
+
                 $lockedTiket->update([
                     'status' => TiketPengujian::STATUS_SELESAI,
                     'completed_at' => $lockedTiket->completed_at ?? now(),
@@ -152,6 +154,8 @@ class DokumenHasilUjiService
                     'user_id' => $actor ? $actor->id : null,
                     'nama_aktor' => $actorName,
                     'aksi' => $actionCode,
+                    'status_lama' => $statusLama,
+                    'status_baru' => TiketPengujian::STATUS_SELESAI,
                     'berkas_lama' => $oldFileName,
                     'berkas_baru' => $originalName,
                     'ukuran_bytes' => $sizeBytes,
@@ -407,7 +411,7 @@ class DokumenHasilUjiService
             ? User::whereIn('email', ['pemohon@telkomuniversity.ac.id', 'pemohon@student.telkomuniversity.ac.id'])->first()
             : null;
 
-        TiketPengujian::create([
+        $t1 = TiketPengujian::create([
             'nomor_tiket' => 'TLY-20261015-089',
             'nama_pemohon' => 'Rizky Aditya Pratama',
             'nim_nip' => '1103220089',
@@ -507,9 +511,37 @@ class DokumenHasilUjiService
         ]);
 
         AuditTrail::create([
+            'tiket_pengujian_id' => $t1->id,
+            'nama_aktor' => 'Sari Wulandari',
+            'aksi' => AuditTrail::AKSI_TERIMA_FISIK,
+            'status_lama' => TiketPengujian::STATUS_MENUNGGU,
+            'status_baru' => TiketPengujian::STATUS_DALAM_ANTREAN,
+            'berkas_lama' => TiketPengujian::STATUS_MENUNGGU,
+            'berkas_baru' => TiketPengujian::STATUS_DALAM_ANTREAN,
+            'ukuran_bytes' => 0,
+            'versi' => 1,
+            'keterangan' => 'Laboran menerima sampel fisik di meja penerimaan laboratorium.',
+        ]);
+
+        AuditTrail::create([
+            'tiket_pengujian_id' => $t1->id,
+            'nama_aktor' => 'Budi Santoso',
+            'aksi' => AuditTrail::AKSI_PROSES_MESIN,
+            'status_lama' => TiketPengujian::STATUS_DALAM_ANTREAN,
+            'status_baru' => TiketPengujian::STATUS_SEDANG_DIUJI,
+            'berkas_lama' => TiketPengujian::STATUS_DALAM_ANTREAN,
+            'berkas_baru' => TiketPengujian::STATUS_SEDANG_DIUJI,
+            'ukuran_bytes' => 0,
+            'versi' => 1,
+            'keterangan' => 'Laboran memulai proses pengujian menggunakan mesin Spektrofotometer UV-Vis.',
+        ]);
+
+        AuditTrail::create([
             'tiket_pengujian_id' => $t6->id,
             'nama_aktor' => 'Sari Wulandari',
             'aksi' => AuditTrail::AKSI_UNGGAH,
+            'status_lama' => TiketPengujian::STATUS_SEDANG_DIUJI,
+            'status_baru' => TiketPengujian::STATUS_SELESAI,
             'berkas_lama' => null,
             'berkas_baru' => 'LHU-TLY-20261012-038.xlsx',
             'ukuran_bytes' => (int) round(0.85 * 1048576),
@@ -521,6 +553,8 @@ class DokumenHasilUjiService
             'tiket_pengujian_id' => $t6->id,
             'nama_aktor' => 'Budi Santoso',
             'aksi' => AuditTrail::AKSI_REVISI,
+            'status_lama' => TiketPengujian::STATUS_SELESAI,
+            'status_baru' => TiketPengujian::STATUS_SELESAI,
             'berkas_lama' => 'LHU-TLY-20261012-038.xlsx',
             'berkas_baru' => 'LHU-TLY-20261012-038.xlsx',
             'ukuran_bytes' => (int) round(0.9 * 1048576),
@@ -532,6 +566,8 @@ class DokumenHasilUjiService
             'tiket_pengujian_id' => $t5->id,
             'nama_aktor' => 'Budi Santoso',
             'aksi' => AuditTrail::AKSI_UNGGAH,
+            'status_lama' => TiketPengujian::STATUS_SEDANG_DIUJI,
+            'status_baru' => TiketPengujian::STATUS_SELESAI,
             'berkas_lama' => null,
             'berkas_baru' => 'LHU-TLY-20261013-054.pdf',
             'ukuran_bytes' => (int) round(1.8 * 1048576),

@@ -193,6 +193,8 @@ class LaboranAntreanController extends Controller
             'user_id' => Auth::id(),
             'nama_aktor' => Auth::user()->displayName(),
             'aksi' => $aksi,
+            'status_lama' => $statusLama,
+            'status_baru' => $statusBaru,
             'berkas_lama' => $statusLama,
             'berkas_baru' => $statusBaru,
             'ukuran_bytes' => 0,

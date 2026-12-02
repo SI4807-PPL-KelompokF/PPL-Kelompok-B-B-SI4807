@@ -29,6 +29,8 @@ class AuditTrail extends Model
         'user_id',
         'nama_aktor',
         'aksi',
+        'status_lama',
+        'status_baru',
         'berkas_lama',
         'berkas_baru',
         'ukuran_bytes',
@@ -74,6 +76,153 @@ class AuditTrail extends Model
     public function getKodeAuditAttribute(): string
     {
         return 'AUD-2026-' . str_pad((string) (400 + (int) $this->id), 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Kembalikan status sebelum transisi (mendukung fallback log lama).
+     */
+    public function resolvedStatusLama(): ?string
+    {
+        if (!empty($this->status_lama)) {
+            return $this->status_lama;
+        }
+
+        if ($this->aksi === self::AKSI_PENGAJUAN) {
+            return null;
+        }
+
+        $knownStatuses = [
+            TiketPengujian::STATUS_MENUNGGU,
+            TiketPengujian::STATUS_DALAM_ANTREAN,
+            TiketPengujian::STATUS_SEDANG_DIUJI,
+            TiketPengujian::STATUS_SELESAI,
+            TiketPengujian::STATUS_DITOLAK,
+        ];
+
+        if (!empty($this->berkas_lama) && in_array($this->berkas_lama, $knownStatuses, true)) {
+            return $this->berkas_lama;
+        }
+
+        $fallbackMap = [
+            self::AKSI_TERIMA_FISIK => TiketPengujian::STATUS_MENUNGGU,
+            self::AKSI_VERIFIKASI_DIGITAL => TiketPengujian::STATUS_MENUNGGU,
+            self::AKSI_PROSES_MESIN => TiketPengujian::STATUS_DALAM_ANTREAN,
+            self::AKSI_UNGGAH => TiketPengujian::STATUS_SEDANG_DIUJI,
+            self::AKSI_REVISI => TiketPengujian::STATUS_SELESAI,
+        ];
+
+        return $fallbackMap[$this->aksi] ?? null;
+    }
+
+    /**
+     * Kembalikan status sesudah transisi (mendukung fallback log lama).
+     */
+    public function resolvedStatusBaru(): string
+    {
+        if (!empty($this->status_baru)) {
+            return $this->status_baru;
+        }
+
+        $knownStatuses = [
+            TiketPengujian::STATUS_MENUNGGU,
+            TiketPengujian::STATUS_DALAM_ANTREAN,
+            TiketPengujian::STATUS_SEDANG_DIUJI,
+            TiketPengujian::STATUS_SELESAI,
+            TiketPengujian::STATUS_DITOLAK,
+        ];
+
+        if (!empty($this->berkas_baru) && in_array($this->berkas_baru, $knownStatuses, true)) {
+            return $this->berkas_baru;
+        }
+
+        $fallbackMap = [
+            self::AKSI_PENGAJUAN => TiketPengujian::STATUS_MENUNGGU,
+            self::AKSI_TERIMA_FISIK => TiketPengujian::STATUS_DALAM_ANTREAN,
+            self::AKSI_VERIFIKASI_DIGITAL => TiketPengujian::STATUS_DALAM_ANTREAN,
+            self::AKSI_PROSES_MESIN => TiketPengujian::STATUS_SEDANG_DIUJI,
+            self::AKSI_UNGGAH => TiketPengujian::STATUS_SELESAI,
+            self::AKSI_REVISI => TiketPengujian::STATUS_SELESAI,
+        ];
+
+        return $fallbackMap[$this->aksi] ?? ($this->tiketPengujian ? $this->tiketPengujian->status : '-');
+    }
+
+    /**
+     * Daftar aksi yang menghasilkan status baru tertentu (untuk filter log lama).
+     */
+    public static function actionsForStatusBaru(string $status): array
+    {
+        $map = [
+            TiketPengujian::STATUS_MENUNGGU => [self::AKSI_PENGAJUAN],
+            TiketPengujian::STATUS_DALAM_ANTREAN => [self::AKSI_TERIMA_FISIK, self::AKSI_VERIFIKASI_DIGITAL],
+            TiketPengujian::STATUS_SEDANG_DIUJI => [self::AKSI_PROSES_MESIN],
+            TiketPengujian::STATUS_SELESAI => [self::AKSI_UNGGAH, self::AKSI_REVISI],
+        ];
+
+        return $map[$status] ?? [];
+    }
+
+    /**
+     * Kelas chip status standar Telyuji untuk tampilan tabel Audit Trail.
+     */
+    public static function statusChipClass(?string $status): string
+    {
+        if ($status === null || $status === '') {
+            return 'bg-gray-100 text-gray-500 border-gray-200';
+        }
+
+        $classes = [
+            TiketPengujian::STATUS_SELESAI => 'tu-chip--mint',
+            TiketPengujian::STATUS_SEDANG_DIUJI => 'lu-chip--flame',
+            TiketPengujian::STATUS_DALAM_ANTREAN => 'tu-chip--jasmine',
+            TiketPengujian::STATUS_MENUNGGU => 'tu-chip--cream',
+            TiketPengujian::STATUS_DITOLAK => 'bg-red-100 text-red-800 border-red-200',
+        ];
+
+        return $classes[$status] ?? 'bg-gray-100 text-gray-700 border-gray-200';
+    }
+
+    /**
+     * Filter query Audit Trail berdasarkan nomor resi (nomor_tiket) secara case-insensitive.
+     */
+    public function scopeSearchResi($query, ?string $term)
+    {
+        $keyword = trim((string) $term);
+
+        if ($keyword === '') {
+            return $query;
+        }
+
+        $like = '%' . mb_strtolower($keyword) . '%';
+
+        return $query->whereHas('tiketPengujian', function ($q) use ($like) {
+            $q->whereRaw('LOWER(nomor_tiket) LIKE ?', [$like]);
+        });
+    }
+
+    /**
+     * Filter query Audit Trail berdasarkan Status Baru (mencakup data legacy tanpa kolom status_baru).
+     */
+    public function scopeFilterStatusBaru($query, ?string $status)
+    {
+        $target = trim((string) $status);
+
+        if ($target === '') {
+            return $query;
+        }
+
+        $legacyActions = self::actionsForStatusBaru($target);
+
+        return $query->where(function ($q) use ($target, $legacyActions) {
+            $q->where('status_baru', $target);
+
+            if (!empty($legacyActions)) {
+                $q->orWhere(function ($legacy) use ($legacyActions) {
+                    $legacy->whereNull('status_baru')
+                        ->whereIn('aksi', $legacyActions);
+                });
+            }
+        });
     }
 
     /**

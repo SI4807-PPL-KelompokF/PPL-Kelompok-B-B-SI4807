@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminAuditTrailController;
 use App\Http\Controllers\AdminFakultasProdiController;
 use App\Http\Controllers\AdminMesinLabController;
 use App\Http\Controllers\AdminUserController;
@@ -128,6 +129,9 @@ Route::prefix('laboran')->name('laboran.')->middleware(['auth', 'laboran'])->gro
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(function () {
     // PBI-16: Dashboard Analitik Penggunaan Laboratorium
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // PBI-15: Rekam Jejak Audit Trail Sistem
+    Route::get('/audit-trail', [AdminAuditTrailController::class, 'index'])->name('audit-trail.index');
 
     // Manajemen Pengguna Civitas Akademika
     Route::get('/pengguna', [AdminUserController::class, 'index'])->name('users.index');
