@@ -1989,6 +1989,149 @@
     border-color: #323a4d;
     color: #d1d5db;
   }
+
+  /* ── SPK-27: Pusat Notifikasi Dalam Aplikasi (Bell Icon) ──────────────── */
+  .tu-notif-btn {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    background: #ffffff;
+    color: #374151;
+    cursor: pointer;
+    transition: border-color .2s var(--ease), color .2s var(--ease), background-color .2s var(--ease);
+  }
+  .tu-notif-btn:hover,
+  .tu-notif-btn[aria-expanded="true"] {
+    border-color: var(--red);
+    color: var(--red);
+    background: #fef2f2;
+  }
+  .tu-notif-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9999px;
+    background: var(--red);
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .tu-notif-dropdown {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 10px);
+    width: min(23rem, calc(100vw - 2rem));
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    box-shadow: 0 18px 40px -12px rgba(10, 10, 10, .18);
+    overflow: hidden;
+    z-index: 60;
+  }
+  .tu-notif-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .85rem 1rem;
+    border-bottom: 1px solid #f3f4f6;
+    background: #fafafa;
+  }
+  .tu-notif-item {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    width: 100%;
+    text-align: left;
+    padding: .85rem 1rem;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color .18s var(--ease);
+  }
+  .tu-notif-item:hover {
+    background: #f9fafb;
+  }
+  .tu-notif-item--unread {
+    background: rgba(237, 30, 40, .035);
+  }
+  .tu-notif-item--unread:hover {
+    background: rgba(237, 30, 40, .065);
+  }
+  .tu-notif-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    margin-top: .35rem;
+    flex-shrink: 0;
+  }
+  .tu-notif-dot--success {
+    background: #059669;
+  }
+  .tu-notif-dot--danger {
+    background: #ed1e28;
+  }
+  .tu-notif-dot--warning {
+    background: #f26a2d;
+  }
+  .tu-notif-dot--info {
+    background: #2563eb;
+  }
+  .tu-notif-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .7rem 1rem;
+    border-top: 1px solid #f3f4f6;
+    background: #fafafa;
+  }
+
+  html.dark .tu-notif-btn {
+    background: #141821;
+    border-color: #262c3a;
+    color: #e5e7eb;
+  }
+  html.dark .tu-notif-btn:hover,
+  html.dark .tu-notif-btn[aria-expanded="true"] {
+    border-color: var(--flame);
+    color: var(--flame);
+    background: #1a1f2c;
+  }
+  html.dark .tu-notif-badge {
+    border-color: #0b0d12;
+  }
+  html.dark .tu-notif-dropdown {
+    background: #11151f;
+    border-color: #242b3a;
+    box-shadow: 0 20px 44px -12px rgba(0, 0, 0, .65);
+  }
+  html.dark .tu-notif-head,
+  html.dark .tu-notif-foot {
+    background: #151a26;
+    border-color: #232a39;
+  }
+  html.dark .tu-notif-item:hover {
+    background: #181e2b;
+  }
+  html.dark .tu-notif-item--unread {
+    background: rgba(242, 106, 45, .09);
+  }
+  html.dark .tu-notif-item--unread:hover {
+    background: rgba(242, 106, 45, .15);
+  }
 }
 
 @layer utilities {
