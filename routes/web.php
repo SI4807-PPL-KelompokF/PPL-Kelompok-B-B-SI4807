@@ -13,6 +13,7 @@ use App\Http\Controllers\LaboranSopController;
 use App\Http\Controllers\LaboranSuspendController;
 use App\Http\Controllers\LaboranValidasiKtmController;
 use App\Http\Controllers\LandingController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PengajuanUjiController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Auth;
@@ -57,6 +58,11 @@ Route::middleware('auth')->group(function () {
     // Pengaturan Keamanan Akun: Ubah Kata Sandi (Admin, Laboran, Pemohon)
     Route::get('/pengaturan/kata-sandi', [PasswordChangeController::class, 'edit'])->name('password.change.edit');
     Route::put('/pengaturan/kata-sandi', [PasswordChangeController::class, 'update'])->name('password.change.update');
+
+    // SPK-27: Pusat Notifikasi Dalam Aplikasi (Semua Peran Login)
+    Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifikasi/baca-semua', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
+    Route::post('/notifikasi/{id}/baca', [NotificationController::class, 'markAsRead'])->name('notifications.read');
 
     // PBI-07, PBI-08, PBI-09, & PBI-14: Pengajuan, Resi E-Ticket, Timeline, & Unduh LHU
     Route::middleware('not_suspended')->group(function () {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Fakultas;
+use App\Services\NotifikasiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -98,6 +99,10 @@ class ProfileController extends Controller
         }
 
         $user->update($updatePayload);
+
+        if ($request->hasFile('foto_identitas')) {
+            app(NotifikasiService::class)->notifyLaboranUnggahKtmBaru($user->fresh());
+        }
 
         return redirect()
             ->route('profil.show')

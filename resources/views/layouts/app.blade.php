@@ -183,6 +183,90 @@
                                         </svg>
                                     </a>
                                 @endif
+                                @if (Route::has('notifications.index'))
+                                    @php
+                                        $unreadNotifTotal = (int) ($navUnreadNotificationCount ?? 0);
+                                        $recentNotifList = $navRecentNotifications ?? collect();
+                                        $unreadBadgeLabel = $unreadNotifTotal > 99 ? '99+' : (string) $unreadNotifTotal;
+                                    @endphp
+                                    <div class="relative" id="notifRoot" dusk="notif-root">
+                                        <button type="button"
+                                                id="notifBellBtn"
+                                                dusk="notif-bell-btn"
+                                                aria-expanded="false"
+                                                aria-controls="notifDropdown"
+                                                aria-label="Pusat Notifikasi"
+                                                title="Notifikasi"
+                                                class="tu-notif-btn">
+                                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                            </svg>
+                                            @if ($unreadNotifTotal > 0)
+                                                <span dusk="notif-unread-badge" class="tu-notif-badge">{{ $unreadBadgeLabel }}</span>
+                                            @endif
+                                        </button>
+
+                                        <div id="notifDropdown" dusk="notif-dropdown" class="tu-notif-dropdown hidden" role="region" aria-label="Notifikasi Terbaru">
+                                            <div class="tu-notif-head">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="text-xs font-bold text-gray-950">Notifikasi</span>
+                                                    @if ($unreadNotifTotal > 0)
+                                                        <span class="tu-mono text-[11px] font-semibold text-racing-red">{{ $unreadNotifTotal }} belum dibaca</span>
+                                                    @endif
+                                                </div>
+                                                @if ($unreadNotifTotal > 0 && Route::has('notifications.read-all'))
+                                                    <form method="POST" action="{{ route('notifications.read-all') }}">
+                                                        @csrf
+                                                        <button type="submit" dusk="notif-mark-all-read" class="text-[11px] font-semibold text-racing-red hover:underline">
+                                                            Tandai semua sudah dibaca
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </div>
+
+                                            @if ($recentNotifList->isNotEmpty())
+                                                <div class="max-h-80 overflow-y-auto divide-y divide-gray-100">
+                                                    @foreach ($recentNotifList as $notif)
+                                                        @php
+                                                            $data = is_array($notif->data) ? $notif->data : [];
+                                                            $tone = $data['tone'] ?? 'info';
+                                                            $dotTone = in_array($tone, ['success', 'danger', 'warning', 'info'], true) ? $tone : 'info';
+                                                        @endphp
+                                                        <form method="POST" action="{{ route('notifications.read', $notif->id) }}">
+                                                            @csrf
+                                                            <button type="submit"
+                                                                    dusk="notif-item-{{ $notif->id }}"
+                                                                    class="tu-notif-item {{ $notif->read_at === null ? 'tu-notif-item--unread' : '' }}">
+                                                                <span class="tu-notif-dot tu-notif-dot--{{ $dotTone }}" aria-hidden="true"></span>
+                                                                <span class="min-w-0 flex-1">
+                                                                    <span class="block text-xs font-bold text-gray-950 leading-snug">{{ $data['title'] ?? 'Pembaruan Aktivitas' }}</span>
+                                                                    <span class="mt-0.5 block text-[11px] leading-relaxed text-gray-600">{{ $data['message'] ?? '' }}</span>
+                                                                    <span class="tu-mono mt-1 block text-[10px] text-gray-400">
+                                                                        {{ $notif->created_at ? $notif->created_at->diffForHumans() : 'Baru saja' }}
+                                                                        @if ($notif->read_at === null)
+                                                                            &middot; Belum dibaca
+                                                                        @endif
+                                                                    </span>
+                                                                </span>
+                                                            </button>
+                                                        </form>
+                                                    @endforeach
+                                                </div>
+                                            @else
+                                                <div dusk="notif-empty" class="px-4 py-7 text-center">
+                                                    <p class="text-xs font-semibold text-gray-900">Belum ada notifikasi</p>
+                                                    <p class="mt-1 text-[11px] text-gray-500">Kabar validasi KTM, progres sampel, dan hasil uji akan muncul di sini.</p>
+                                                </div>
+                                            @endif
+
+                                            <div class="tu-notif-foot">
+                                                <a href="{{ route('notifications.index') }}" dusk="notif-view-all" class="tu-link text-xs font-semibold text-gray-900">
+                                                    Lihat semua notifikasi &rarr;
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endif
                                 <a href="{{ route('logout') }}"
                                    onclick="event.preventDefault(); document.getElementById('logout-form').submit();"
                                    class="tu-btn tu-btn--sm tu-btn--ghost">
@@ -304,6 +388,12 @@
                                 </a>
                             @endif
                         @endif
+                        @if (Route::has('notifications.index'))
+                            <a href="{{ route('notifications.index') }}" dusk="mobile-nav-notifications" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold {{ request()->routeIs('notifications.*') ? 'text-racing-red' : 'text-gray-900' }} transition-colors hover:text-tiger-flame">
+                                <span>Notifikasi ({{ (int) ($navUnreadNotificationCount ?? 0) }})</span>
+                                <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                            </a>
+                        @endif
                         @if (Route::has('password.change.edit'))
                             <a href="{{ route('password.change.edit') }}" dusk="mobile-nav-change-password" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold {{ request()->routeIs('password.change.*') ? 'text-racing-red' : 'text-gray-900' }} transition-colors hover:text-tiger-flame">
                                 <span>Ubah Kata Sandi</span>
@@ -385,6 +475,9 @@
                                     <a href="{{ route('profil.show') }}" class="tu-link block w-fit text-gray-700">Profil &amp; Validasi KTM</a>
                                 @endif
                             @endif
+                            @if (Route::has('notifications.index'))
+                                <a href="{{ route('notifications.index') }}" class="tu-link block w-fit text-gray-700">Pusat Notifikasi</a>
+                            @endif
                             @if (Route::has('password.change.edit'))
                                 <a href="{{ route('password.change.edit') }}" class="tu-link block w-fit text-gray-700">Ubah Kata Sandi</a>
                             @endif
@@ -437,6 +530,32 @@
                 });
                 [].forEach.call(mobileMenu.querySelectorAll('[data-mobile-link]'), function (link) {
                     link.addEventListener('click', function () { setMobileMenu(false); });
+                });
+            }
+
+            // Notification bell dropdown toggle
+            var notifRoot = document.getElementById('notifRoot');
+            var notifBtn = document.getElementById('notifBellBtn');
+            var notifDropdown = document.getElementById('notifDropdown');
+            function setNotifOpen(open) {
+                if (!notifBtn || !notifDropdown) return;
+                notifDropdown.classList.toggle('hidden', !open);
+                notifBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+            if (notifBtn && notifDropdown && notifRoot) {
+                notifBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    setNotifOpen(notifDropdown.classList.contains('hidden'));
+                });
+                document.addEventListener('click', function (e) {
+                    if (!notifRoot.contains(e.target)) {
+                        setNotifOpen(false);
+                    }
+                });
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') {
+                        setNotifOpen(false);
+                    }
                 });
             }
 

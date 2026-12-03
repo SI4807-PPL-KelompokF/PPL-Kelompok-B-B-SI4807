@@ -2,12 +2,22 @@
 
 namespace App\Models;
 
+use App\Services\NotifikasiService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class TiketPengujian extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::updated(function (TiketPengujian $tiket): void {
+            if ($tiket->wasChanged('status') && $tiket->status === self::STATUS_DITOLAK) {
+                app(NotifikasiService::class)->notifySampelDitolak($tiket, $tiket->alasan_penolakan);
+            }
+        });
+    }
 
     public const STATUS_MENUNGGU = 'Menunggu Verifikasi';
     public const STATUS_DALAM_ANTREAN = 'Dalam Antrean';
