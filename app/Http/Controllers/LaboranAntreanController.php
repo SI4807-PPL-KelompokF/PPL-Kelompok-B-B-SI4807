@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditTrail;
 use App\Models\TiketPengujian;
+use App\Services\NotifikasiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -69,7 +70,7 @@ class LaboranAntreanController extends Controller
      */
     public function terimaFisik(Request $request, string $nomorTiket)
     {
-        DB::transaction(function () use ($request, $nomorTiket) {
+        $tiket = DB::transaction(function () use ($request, $nomorTiket) {
             $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -96,7 +97,11 @@ class LaboranAntreanController extends Controller
                 'Laboran menerima sampel fisik di meja penerimaan laboratorium.',
                 $request
             );
+
+            return $tiket;
         });
+
+        app(NotifikasiService::class)->notifySampelDiterima($tiket, 'fisik');
 
         return redirect()
             ->route('laboran.antrean.index')
@@ -108,7 +113,7 @@ class LaboranAntreanController extends Controller
      */
     public function verifikasiDigital(Request $request, string $nomorTiket)
     {
-        DB::transaction(function () use ($request, $nomorTiket) {
+        $tiket = DB::transaction(function () use ($request, $nomorTiket) {
             $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -135,7 +140,11 @@ class LaboranAntreanController extends Controller
                 'Laboran memverifikasi tautan berkas sampel digital pemohon.',
                 $request
             );
+
+            return $tiket;
         });
+
+        app(NotifikasiService::class)->notifySampelDiterima($tiket, 'digital');
 
         return redirect()
             ->route('laboran.antrean.index')
@@ -147,7 +156,7 @@ class LaboranAntreanController extends Controller
      */
     public function prosesMesin(Request $request, string $nomorTiket)
     {
-        DB::transaction(function () use ($request, $nomorTiket) {
+        $tiket = DB::transaction(function () use ($request, $nomorTiket) {
             $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -170,7 +179,11 @@ class LaboranAntreanController extends Controller
                 'Laboran memulai proses pengujian menggunakan mesin laboratorium.',
                 $request
             );
+
+            return $tiket;
         });
+
+        app(NotifikasiService::class)->notifySampelDiproses($tiket);
 
         return redirect()
             ->route('laboran.antrean.index')

@@ -8,6 +8,7 @@ use App\Models\Fakultas;
 use App\Models\MesinLab;
 use App\Models\TiketPengujian;
 use App\Services\BarcodeGeneratorService;
+use App\Services\NotifikasiService;
 use App\Services\ResiPdfService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -116,6 +117,8 @@ class PengajuanUjiController extends Controller
         } catch (\Throwable $e) {
             // PDF dapat di-generate ulang on the fly bila ada kendala disk
         }
+
+        app(NotifikasiService::class)->notifyLaboranPengajuanBaru($tiket);
 
         $flashMsg = $tiket->jenis_sampel === 'digital'
             ? "Pengajuan sampel digital berhasil disimpan dengan tiket {$tiket->nomor_tiket}. Resi E-Ticket telah terbit."

@@ -185,6 +185,12 @@ class DokumenHasilUjiService
             self::deletePrivateFile($oldPrivatePath);
         }
 
+        app(NotifikasiService::class)->notifyLhuPublished(
+            $result['tiket'],
+            (bool) $result['is_revision'],
+            (int) $result['version']
+        );
+
         return $result;
     }
 
