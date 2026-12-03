@@ -2,7 +2,6 @@
 
 namespace Tests\Browser;
 
-use App\Models\MesinLab;
 use App\Models\TiketPengujian;
 use App\Models\User;
 use App\Services\NotifikasiService;
@@ -64,13 +63,15 @@ class Spk27NotificationCenterDuskTest extends DuskTestCase
         try {
             $this->browse(function (Browser $browser) use ($pemohon, $laboran) {
                 // 1. Pemohon melihat badge "2", membuka dropdown bell, menguji Dark & Light mode, lalu menandai semua dibaca
+                $browser->driver->manage()->deleteAllCookies();
                 $browser->loginAs($pemohon)
                     ->visit('/home')
-                    ->waitFor('@notif-bell-btn')
+                    ->waitForText('Dashboard Layanan Pengujian', 15)
+                    ->waitFor('@notif-bell-btn', 15)
                     ->assertPresent('@notif-unread-badge')
                     ->assertSeeIn('@notif-unread-badge', '2')
                     ->click('@notif-bell-btn')
-                    ->waitFor('@notif-dropdown')
+                    ->waitFor('@notif-dropdown', 10)
                     ->assertVisible('@notif-dropdown')
                     ->with('@notif-dropdown', function (Browser $dropdown) {
                         $dropdown->assertSee('Identitas & KTM Tervalidasi')
@@ -84,35 +85,37 @@ class Spk27NotificationCenterDuskTest extends DuskTestCase
                 $hasDarkClass = $browser->script("return document.documentElement.classList.contains('dark');")[0] ?? false;
                 $this->assertTrue($hasDarkClass, 'Dark mode harus aktif saat tombol tema diklik.');
                 $browser->click('@notif-bell-btn')
-                    ->waitFor('@notif-dropdown')
+                    ->waitFor('@notif-dropdown', 10)
                     ->assertVisible('@notif-dropdown')
                     ->click('@theme-toggle')
                     ->pause(150)
                     ->click('@notif-bell-btn')
-                    ->waitFor('@notif-dropdown')
+                    ->waitFor('@notif-dropdown', 10)
                     ->assertVisible('@notif-dropdown');
 
                 // Klik "Tandai semua sudah dibaca" di dropdown
                 $browser->click('@notif-mark-all-read')
-                    ->waitFor('@notif-bell-btn')
-                    ->assertMissing('@notif-unread-badge');
+                    ->waitForText('Semua notifikasi telah ditandai sudah dibaca.', 15)
+                    ->waitUntilMissing('@notif-unread-badge', 10);
 
                 // Buka halaman penuh Pusat Notifikasi
                 $browser->click('@notif-bell-btn')
-                    ->waitFor('@notif-view-all')
+                    ->waitFor('@notif-view-all', 10)
                     ->click('@notif-view-all')
-                    ->waitForText('Pusat Notifikasi')
+                    ->waitForText('Pusat Notifikasi', 15)
                     ->assertSee('Identitas & KTM Tervalidasi');
 
                 // 2. Laboran menerima notifikasi pengajuan baru dan menandai semua sudah dibaca di halaman /notifikasi
+                $browser->driver->manage()->deleteAllCookies();
                 $browser->loginAs($laboran)
                     ->visit('/notifikasi')
-                    ->waitForText('Pusat Notifikasi')
+                    ->waitForText('Pusat Notifikasi', 15)
+                    ->waitFor('@notif-bell-btn', 15)
                     ->assertPresent('@notif-unread-badge')
                     ->assertSee('Pengajuan Baru TLY-DUSK27-001')
                     ->click('@page-mark-all-read')
-                    ->waitFor('@notif-status-alert')
-                    ->assertMissing('@notif-unread-badge');
+                    ->waitFor('@notif-status-alert', 15)
+                    ->waitUntilMissing('@notif-unread-badge', 10);
             });
         } finally {
             $pemohon->notifications()->delete();

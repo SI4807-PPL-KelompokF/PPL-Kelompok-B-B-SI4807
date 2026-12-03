@@ -67,7 +67,6 @@ jobs:
         DUSK_DRIVER_URL: http://127.0.0.1:9515
         DB_CONNECTION: sqlite
         DB_DATABASE: ${{ github.workspace }}/database/database.sqlite
-        PHP_CLI_SERVER_WORKERS: 4
       run: |
         mkdir -p vendor/laravel/dusk/bin
         cp "$(which chromedriver)" vendor/laravel/dusk/bin/chromedriver-linux
@@ -85,10 +84,14 @@ jobs:
         done
         php artisan dusk --debug -v || {
           EXIT_CODE=$?
+          echo "=== Laravel Log (last 80 lines) ==="
+          tail -n 80 storage/logs/laravel.log || true
           echo "=== Laravel Serve Log (last 50 lines) ==="
           tail -n 50 /tmp/serve.log || true
           echo "=== ChromeDriver Log (last 50 lines) ==="
           tail -n 50 /tmp/chromedriver.log || true
+          echo "=== Dusk Screenshots & Source Files ==="
+          ls -la tests/Browser/screenshots tests/Browser/source || true
           exit $EXIT_CODE
         }
 
@@ -100,3 +103,4 @@ jobs:
         path: |
           tests/Browser/screenshots
           tests/Browser/console
+          tests/Browser/source
