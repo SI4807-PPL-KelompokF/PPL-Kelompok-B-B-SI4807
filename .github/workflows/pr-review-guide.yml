@@ -1,0 +1,148 @@
+name: PR Review Guide
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, edited, synchronize, reopened ]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  pr-review-guide:
+    name: Auto Checklist & Peer Review Guide
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post or Update PR Review Checklist Comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- telyuji-pr-review-guide -->';
+            const pr = context.payload.pull_request;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const pull_number = pr.number;
+            const author = pr.user.login;
+            const authorKey = author.toLowerCase();
+            const title = (pr.title || '').trim();
+            const body = (pr.body || '').trim();
+
+            // Matriks rotasi peer reviewer wajib (sesuai protokol Sprint 2 Telyuji)
+            const reviewerMap = {
+              syalfaoktaviana: '@amabeyiu (Galuh) & @lunereth (Nabila)',
+              amabeyiu: '@syalfaoktaviana (Syalfa), @IppulNugroho (Giri), atau @HelmiFauzan14 (Helmi)',
+              helmifauzan14: '@IppulNugroho (Giri), @lunereth (Nabila), atau @amabeyiu (Galuh)',
+              lunereth: '@amabeyiu (Galuh), @syalfaoktaviana (Syalfa), atau @HelmiFauzan14 (Helmi)',
+              ippulnugroho: '@HelmiFauzan14 (Helmi) & @lunereth (Nabila)',
+              hainurrr: 'Minimal 1 rekan tim / self-audit PM sebelum merge ke `main`',
+            };
+            const suggestedReviewers =
+              reviewerMap[authorKey] || 'Minimal 1 rekan tim + Final Approval PM (@Hainurrr)';
+
+            // 1. Cek format judul PR (Key Jira SPK-xx)
+            const hasJiraTitle = /^SPK-\d+\b/i.test(title);
+
+            // 2. Cek kelengkapan deskripsi & DoD
+            const hasSummarySection = /##\s*Ringkasan Pekerjaan/i.test(body);
+            const hasChangesSection = /##\s*Perubahan Utama/i.test(body);
+            const hasDodSection = /##\s*Definition of Done/i.test(body);
+            const checkedDod = (body.match(/-\s*\[x\]/gi) || []).length;
+            const uncheckedDod = (body.match(/-\s*\[\s\]/g) || []).length;
+            const totalDod = checkedDod + uncheckedDod;
+
+            // 3. Cek file berubah: tag <style> inline di Blade & keberadaan file test
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number,
+              per_page: 100,
+            });
+
+            const bladeStyleViolations = [];
+            let hasTestChanges = false;
+            let hasBladeChanges = false;
+
+            for (const f of files) {
+              const name = f.filename || '';
+              if (name.startsWith('tests/')) {
+                hasTestChanges = true;
+              }
+              if (name.endsWith('.blade.php')) {
+                hasBladeChanges = true;
+                const patch = f.patch || '';
+                const addedLines = patch
+                  .split('\n')
+                  .filter((line) => line.startsWith('+') && !line.startsWith('+++'));
+                if (addedLines.some((line) => /<style\b/i.test(line))) {
+                  bladeStyleViolations.push(name);
+                }
+              }
+            }
+
+            const titleStatus = hasJiraTitle
+              ? '✅ Format judul sudah diawali Key Jira (`SPK-xx`).'
+              : '⚠️ Judul PR belum diawali Key Jira (format wajib: `SPK-XX <Deskripsi Implementasi>`).';
+
+            const descStatus =
+              hasSummarySection && hasChangesSection && hasDodSection
+                ? `✅ Template Ringkasan, Perubahan Utama, & DoD terisi (${checkedDod}/${totalDod} item DoD dicentang).`
+                : '⚠️ Mohon lengkapi bagian `## Ringkasan Pekerjaan`, `## Perubahan Utama`, dan checklist `## Definition of Done (DoD)` pada deskripsi PR.';
+
+            const styleStatus = !hasBladeChanges
+              ? 'ℹ️ Tidak ada perubahan berkas `.blade.php` pada PR ini.'
+              : bladeStyleViolations.length === 0
+              ? '✅ Tidak ditemukan penambahan tag `<style>` inline pada berkas `.blade.php`.'
+              : `⚠️ Terdeteksi penambahan tag \`<style>\` inline pada: ${bladeStyleViolations.map((f) => `\`${f}\``).join(', ')} (wajib pakai Tailwind CSS sesuai protokol).`;
+
+            const testStatus = hasTestChanges
+              ? '✅ PR menyertakan perubahan/penambahan pengujian otomatis di folder `tests/`.'
+              : 'ℹ️ Tidak ada perubahan di folder `tests/` (pastikan cakupan PHPUnit Feature & Laravel Dusk tetap memadai).';
+
+            const commentBody = [
+              marker,
+              `### Panduan Otomatis Peer Review & Pra-Merge — PR #${pull_number}`,
+              '',
+              `- **Pembuat PR:** @${author} (\`${pr.head.ref}\` → \`${pr.base.ref}\`)`,
+              `- **Peer Reviewer Wajib (Rotasi Tim):** ${suggestedReviewers}`,
+              `- **Final Approval & Merge:** @Hainurrr (PM)`,
+              '',
+              '#### 1. Pemeriksaan Otomatis Pra-Review',
+              `- ${titleStatus}`,
+              `- ${descStatus}`,
+              `- ${styleStatus}`,
+              `- ${testStatus}`,
+              '',
+              '#### 2. Checklist 4 Poin Wajib Peer Reviewer *(Dilarang komentar "LGTM" saja)*',
+              'Mohon reviewer menuliskan minimal **1–2 komentar konkret** pada tab *Files changed* terkait:',
+              '- [ ] **Acceptance Criteria Jira:** seluruh endpoint, validasi, dan perilaku fitur sesuai tiket terkait.',
+              '- [ ] **UI Light & Dark Mode:** bebas `<style>` inline, kontras teks/kartu terbaca jelas di Light & Dark Mode.',
+              '- [ ] **Integrasi Lintas-Modul & Anti-Duplikasi:** aman terhadap `NotifikasiService`, `AuditTrail`, `MesinLab`, `TiketPengujian`, dan tidak menduplikasi halaman existing.',
+              '- [ ] **Pengujian & CI:** skenario Feature & Laravel Dusk mencakup kasus sukses & gagal/403, serta job `laravel-tests` hijau.',
+              '',
+              '> **Catatan Pembuat PR:** Balas setiap komentar review hingga seluruh thread berstatus *resolved* sebelum PM melakukan *merge* ke `main` dan menggeser status tiket Jira ke **Done**.',
+            ].join('\n');
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: pull_number,
+              per_page: 100,
+            });
+            const existing = comments.find((c) => (c.body || '').includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body: commentBody,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pull_number,
+                body: commentBody,
+              });
+            }
