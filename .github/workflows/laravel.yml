@@ -71,25 +71,69 @@ jobs:
         mkdir -p vendor/laravel/dusk/bin
         cp "$(which chromedriver)" vendor/laravel/dusk/bin/chromedriver-linux
         chmod -R 0755 vendor/laravel/dusk/bin/
+        php artisan config:clear
+        php artisan route:clear
+        php artisan view:clear
+
+        STOP_FILE=/tmp/dusk_server_stop
+        rm -f "$STOP_FILE"
+        : > /tmp/serve.log
+
         chromedriver --port=9515 > /tmp/chromedriver.log 2>&1 &
         CHRO_PID=$!
-        php artisan serve --host=127.0.0.1 --port=8000 --no-reload > /tmp/serve.log 2>&1 &
+
+        (
+          set +e
+          while [ ! -f "$STOP_FILE" ]; do
+            php -d opcache.enable=0 -d opcache.enable_cli=0 -d memory_limit=512M -d max_execution_time=120 -S 127.0.0.1:8000 -t public server.php >> /tmp/serve.log 2>&1
+            STATUS=$?
+            if [ -f "$STOP_FILE" ]; then
+              break
+            fi
+            echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] php -S exited unexpectedly (code=${STATUS}); restarting..." >> /tmp/serve.log
+            sleep 0.2
+          done
+        ) &
         SERVE_PID=$!
-        trap 'kill $CHRO_PID $SERVE_PID 2>/dev/null || true' EXIT
+
+        cleanup() {
+          touch "$STOP_FILE"
+          kill "$SERVE_PID" "$CHRO_PID" 2>/dev/null || true
+          pkill -f "127.0.0.1:8000 -t public server.php" 2>/dev/null || true
+          wait 2>/dev/null || true
+          rm -f "$STOP_FILE"
+        }
+        trap cleanup EXIT
+
+        READY=0
         for i in $(seq 1 30); do
-          if curl -s -o /dev/null http://127.0.0.1:8000 && curl -sSf http://127.0.0.1:9515/status > /dev/null 2>&1; then
+          if curl -sSf -o /dev/null http://127.0.0.1:8000 && curl -sSf http://127.0.0.1:9515/status > /dev/null 2>&1; then
+            READY=1
             break
           fi
           sleep 1
         done
+        if [ "$READY" -ne 1 ]; then
+          echo "Server or ChromeDriver failed to become ready within 30s"
+          tail -n 80 /tmp/serve.log || true
+          tail -n 50 /tmp/chromedriver.log || true
+          exit 1
+        fi
+
         php artisan dusk --debug -v || {
           EXIT_CODE=$?
           echo "=== Laravel Log (last 80 lines) ==="
-          tail -n 80 storage/logs/laravel.log || true
-          echo "=== Laravel Serve Log (last 50 lines) ==="
-          tail -n 50 /tmp/serve.log || true
+          if [ -f storage/logs/laravel.log ]; then
+            tail -n 80 storage/logs/laravel.log || true
+          else
+            echo "No storage/logs/laravel.log file"
+          fi
+          echo "=== Laravel Serve Log (last 80 lines) ==="
+          tail -n 80 /tmp/serve.log || true
           echo "=== ChromeDriver Log (last 50 lines) ==="
           tail -n 50 /tmp/chromedriver.log || true
+          echo "=== Active Server & Driver Processes ==="
+          ps -ef | grep -E "php|chromedriver" | grep -v grep || true
           echo "=== Dusk Screenshots & Source Files ==="
           ls -la tests/Browser/screenshots tests/Browser/source || true
           exit $EXIT_CODE
