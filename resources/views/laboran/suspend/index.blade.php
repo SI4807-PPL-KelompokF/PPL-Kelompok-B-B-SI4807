@@ -46,24 +46,24 @@
 
         <!-- Metric strip -->
         <section aria-label="Ringkasan status akun pemohon">
-            <div class="grid grid-cols-1 sm:grid-cols-3 border-y border-gray-200 bg-white/70">
-                <div class="tu-metric tu-reveal px-5 sm:px-7 py-7 border-b sm:border-b-0 sm:border-r border-gray-200 [--c:#111827]">
+            <div class="grid grid-cols-1 sm:grid-cols-3 border-y border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70">
+                <div class="tu-metric tu-reveal px-5 sm:px-7 py-7 border-b sm:border-b-0 sm:border-r border-gray-200 dark:border-gray-800 [--c:#111827] dark:[--c:#f9fafb]">
                     <span class="tu-tick"></span>
-                    <p class="mt-5 text-xs sm:text-sm font-semibold text-gray-600">Total Pemohon</p>
-                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 tabular-nums" data-count="{{ $totalPemohon }}">{{ $totalPemohon }}</p>
-                    <p class="mt-2 text-xs text-gray-500">Seluruh akun pemohon terdaftar</p>
+                    <p class="mt-5 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-300">Total Pemohon</p>
+                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 dark:text-white tabular-nums" data-count="{{ $totalPemohon }}">{{ $totalPemohon }}</p>
+                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Seluruh akun pemohon terdaftar</p>
                 </div>
-                <div class="tu-metric tu-reveal px-5 sm:px-7 py-7 border-b sm:border-b-0 sm:border-r border-gray-200 [--c:#34d399] [--d:80ms]">
+                <div class="tu-metric tu-reveal px-5 sm:px-7 py-7 border-b sm:border-b-0 sm:border-r border-gray-200 dark:border-gray-800 [--c:#34d399] [--d:80ms]">
                     <span class="tu-tick"></span>
-                    <p class="mt-5 text-xs sm:text-sm font-semibold text-emerald-800">Pemohon Aktif</p>
-                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 tabular-nums" data-count="{{ $totalAktif }}">{{ $totalAktif }}</p>
-                    <p class="mt-2 text-xs text-emerald-700">Memiliki akses pengajuan normal</p>
+                    <p class="mt-5 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-300">Pemohon Aktif</p>
+                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 dark:text-white tabular-nums" data-count="{{ $totalAktif }}">{{ $totalAktif }}</p>
+                    <p class="mt-2 text-xs text-emerald-700 dark:text-emerald-400">Memiliki akses pengajuan normal</p>
                 </div>
                 <div class="tu-metric tu-reveal px-5 sm:px-7 py-7 [--c:#ED1E28] [--d:160ms]">
                     <span class="tu-tick"></span>
-                    <p class="mt-5 text-xs sm:text-sm font-semibold text-racing-red">Akun Ditangguhkan</p>
-                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 tabular-nums" data-count="{{ $totalDitangguhkan }}">{{ $totalDitangguhkan }}</p>
-                    <p class="mt-2 text-xs text-red-600">Akses pengajuan diblokir sementara</p>
+                    <p class="mt-5 text-xs sm:text-sm font-semibold text-racing-red dark:text-red-400">Akun Ditangguhkan</p>
+                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 dark:text-white tabular-nums" data-count="{{ $totalDitangguhkan }}">{{ $totalDitangguhkan }}</p>
+                    <p class="mt-2 text-xs text-red-600 dark:text-red-300">Akses pengajuan diblokir sementara</p>
                 </div>
             </div>
         </section>
@@ -239,9 +239,9 @@
         <form id="form-suspend" method="POST" action="">
             @csrf
             <div class="p-6 space-y-4">
-                <div class="rounded-[3px] border border-red-200 bg-red-50/70 px-3.5 py-2.5">
-                    <p class="tu-eyebrow !text-[10px] text-racing-red">Pemohon Terpilih</p>
-                    <p id="modal-pemohon-info" class="text-sm font-bold text-gray-950 mt-0.5">Nama Pemohon &middot; NIM</p>
+                <div class="rounded-[3px] border border-red-200 dark:border-red-900/60 bg-red-50/60 dark:bg-red-950/30 px-3.5 py-2.5">
+                    <p class="tu-eyebrow !text-[10px] text-racing-red dark:text-red-400">Pemohon Terpilih</p>
+                    <p id="modal-pemohon-info" class="text-sm font-bold text-gray-950 dark:text-white mt-0.5">Nama Pemohon &middot; NIM</p>
                 </div>
 
                 <div>
