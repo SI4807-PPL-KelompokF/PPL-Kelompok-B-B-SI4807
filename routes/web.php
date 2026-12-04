@@ -10,6 +10,7 @@ use App\Http\Controllers\LaboranHasilUjiController;
 use App\Http\Controllers\LaboranSopController;
 use App\Http\Controllers\LaboranValidasiKtmController;
 use App\Http\Controllers\LandingController;
+use App\Http\Controllers\DiskusiPengajuanController;
 use App\Http\Controllers\PengajuanUjiController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Auth;
@@ -59,6 +60,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/pengajuan/{nomorTiket}/resi/cetak', [PengajuanUjiController::class, 'printResi'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('pengajuan.resi.print');
+
+    // PBI-17 (SPK-17): Diskusi & Catatan Tiket Pengajuan
+    Route::post('/pengajuan/{nomorTiket}/diskusi', [DiskusiPengajuanController::class, 'store'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('pengajuan.diskusi.store');
 });
 
 Route::get('/pengajuan/{nomorTiket}/unduh-lhu', [HomeController::class, 'downloadHasil'])

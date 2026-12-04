@@ -14,7 +14,6 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable;
 
     public const ROLE_ADMIN   = 'admin';
-    public const ROLE_ADMIN = 'admin';
     public const ROLE_LABORAN = 'laboran';
     public const ROLE_PEMOHON = 'pemohon';
 
@@ -122,6 +121,14 @@ class User extends Authenticatable
     public function tiketPengujian()
     {
         return $this->hasMany(TiketPengujian::class, 'user_id');
+    }
+
+    /**
+     * Pesan diskusi yang dikirim oleh pengguna (PBI-17).
+     */
+    public function diskusiPengajuan()
+    {
+        return $this->hasMany(DiskusiPengajuan::class, 'user_id');
     }
 
     /**
