@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class PengajuanUjiController extends Controller
 {
@@ -266,8 +267,10 @@ class PengajuanUjiController extends Controller
 
         $mesin = MesinLab::findOrFail($request->input('mesin_lab_id'));
 
-        DB::transaction(function () use ($request, $tiket, $mesin) {
+        DB::transaction(function () use ($request, $user, $tiket, $mesin) {
             $jenisSampel = $request->input('jenis_sampel');
+            $prevDate = $tiket->tanggal_uji ? $tiket->tanggal_uji->format('d/m/Y') : '-';
+            $prevSummary = Str::limit("{$tiket->nama_sampel} ({$tiket->instrumen}, {$prevDate})", 240);
 
             $tiket->update([
                 'nama_pemohon' => $request->input('nama_pemohon'),
@@ -283,6 +286,27 @@ class PengajuanUjiController extends Controller
                 'instrumen' => $mesin->nama_mesin,
                 'laboratorium' => $mesin->laboratorium,
                 'tanggal_uji' => $request->input('tanggal_uji'),
+            ]);
+
+            $editVersi = AuditTrail::where('tiket_pengujian_id', $tiket->id)
+                ->where('aksi', AuditTrail::AKSI_EDIT_PENGAJUAN)
+                ->count() + 1;
+
+            $newDate = $tiket->tanggal_uji ? $tiket->tanggal_uji->format('d/m/Y') : '-';
+
+            AuditTrail::create([
+                'tiket_pengujian_id' => $tiket->id,
+                'user_id' => $user->id,
+                'nama_aktor' => $user->displayName(),
+                'aksi' => AuditTrail::AKSI_EDIT_PENGAJUAN,
+                'status_lama' => TiketPengujian::STATUS_MENUNGGU,
+                'status_baru' => TiketPengujian::STATUS_MENUNGGU,
+                'berkas_lama' => $prevSummary,
+                'berkas_baru' => "Resi-{$tiket->nomor_tiket}.pdf",
+                'ukuran_bytes' => 1024,
+                'versi' => $editVersi,
+                'keterangan' => "Pemohon memperbarui data pengajuan '{$tiket->nama_sampel}' pada instrumen {$mesin->nama_mesin} (tanggal uji {$newDate}).",
+                'ip_address' => $request->ip(),
             ]);
         });
 
@@ -315,13 +339,33 @@ class PengajuanUjiController extends Controller
             'Pengajuan hanya dapat dibatalkan oleh pemilik tiket saat berstatus Menunggu Verifikasi.'
         );
 
-        $request->validate([
+        $validated = $request->validate([
             'alasan_pembatalan' => ['nullable', 'string', 'max:500'],
         ]);
 
-        DB::transaction(function () use ($tiket) {
+        DB::transaction(function () use ($request, $user, $tiket, $validated) {
             $tiket->update([
                 'status' => TiketPengujian::STATUS_DIBATALKAN,
+            ]);
+
+            $alasan = trim((string) ($validated['alasan_pembatalan'] ?? ''));
+            $keterangan = $alasan !== ''
+                ? "Pemohon membatalkan pengajuan '{$tiket->nama_sampel}' sebelum verifikasi laboran. Alasan: {$alasan}"
+                : "Pemohon membatalkan pengajuan '{$tiket->nama_sampel}' sebelum verifikasi laboran. Kuota harian instrumen dibebaskan.";
+
+            AuditTrail::create([
+                'tiket_pengujian_id' => $tiket->id,
+                'user_id' => $user->id,
+                'nama_aktor' => $user->displayName(),
+                'aksi' => AuditTrail::AKSI_BATAL_PENGAJUAN,
+                'status_lama' => TiketPengujian::STATUS_MENUNGGU,
+                'status_baru' => TiketPengujian::STATUS_DIBATALKAN,
+                'berkas_lama' => "Resi-{$tiket->nomor_tiket}.pdf",
+                'berkas_baru' => '-',
+                'ukuran_bytes' => 0,
+                'versi' => 1,
+                'keterangan' => $keterangan,
+                'ip_address' => $request->ip(),
             ]);
         });
 

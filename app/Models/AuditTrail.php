@@ -11,6 +11,8 @@ class AuditTrail extends Model
     use FormatsByteSize, HasFactory;
 
     public const AKSI_PENGAJUAN = 'PENGAJUAN_SAMPEL_BARU';
+    public const AKSI_EDIT_PENGAJUAN = 'EDIT_PENGAJUAN';
+    public const AKSI_BATAL_PENGAJUAN = 'BATAL_PENGAJUAN';
     public const AKSI_TERIMA_FISIK = 'TERIMA_FISIK';
     public const AKSI_VERIFIKASI_DIGITAL = 'VERIFIKASI_DIGITAL';
     public const AKSI_PROSES_MESIN = 'PROSES_MESIN';
@@ -63,6 +65,8 @@ class AuditTrail extends Model
     {
         $labels = [
             self::AKSI_PENGAJUAN => 'Pengajuan Sampel Baru',
+            self::AKSI_EDIT_PENGAJUAN => 'Perubahan Pengajuan Sampel',
+            self::AKSI_BATAL_PENGAJUAN => 'Pembatalan Pengajuan Sampel',
             self::AKSI_TERIMA_FISIK => 'Penerimaan Sampel Fisik',
             self::AKSI_VERIFIKASI_DIGITAL => 'Verifikasi Berkas Digital',
             self::AKSI_PROSES_MESIN => 'Proses Pengujian Mesin',
@@ -97,6 +101,7 @@ class AuditTrail extends Model
             TiketPengujian::STATUS_SEDANG_DIUJI,
             TiketPengujian::STATUS_SELESAI,
             TiketPengujian::STATUS_DITOLAK,
+            TiketPengujian::STATUS_DIBATALKAN,
         ];
 
         if (!empty($this->berkas_lama) && in_array($this->berkas_lama, $knownStatuses, true)) {
@@ -104,6 +109,8 @@ class AuditTrail extends Model
         }
 
         $fallbackMap = [
+            self::AKSI_EDIT_PENGAJUAN => TiketPengujian::STATUS_MENUNGGU,
+            self::AKSI_BATAL_PENGAJUAN => TiketPengujian::STATUS_MENUNGGU,
             self::AKSI_TERIMA_FISIK => TiketPengujian::STATUS_MENUNGGU,
             self::AKSI_VERIFIKASI_DIGITAL => TiketPengujian::STATUS_MENUNGGU,
             self::AKSI_PROSES_MESIN => TiketPengujian::STATUS_DALAM_ANTREAN,
@@ -129,6 +136,7 @@ class AuditTrail extends Model
             TiketPengujian::STATUS_SEDANG_DIUJI,
             TiketPengujian::STATUS_SELESAI,
             TiketPengujian::STATUS_DITOLAK,
+            TiketPengujian::STATUS_DIBATALKAN,
         ];
 
         if (!empty($this->berkas_baru) && in_array($this->berkas_baru, $knownStatuses, true)) {
@@ -137,6 +145,8 @@ class AuditTrail extends Model
 
         $fallbackMap = [
             self::AKSI_PENGAJUAN => TiketPengujian::STATUS_MENUNGGU,
+            self::AKSI_EDIT_PENGAJUAN => TiketPengujian::STATUS_MENUNGGU,
+            self::AKSI_BATAL_PENGAJUAN => TiketPengujian::STATUS_DIBATALKAN,
             self::AKSI_TERIMA_FISIK => TiketPengujian::STATUS_DALAM_ANTREAN,
             self::AKSI_VERIFIKASI_DIGITAL => TiketPengujian::STATUS_DALAM_ANTREAN,
             self::AKSI_PROSES_MESIN => TiketPengujian::STATUS_SEDANG_DIUJI,
@@ -153,10 +163,11 @@ class AuditTrail extends Model
     public static function actionsForStatusBaru(string $status): array
     {
         $map = [
-            TiketPengujian::STATUS_MENUNGGU => [self::AKSI_PENGAJUAN],
+            TiketPengujian::STATUS_MENUNGGU => [self::AKSI_PENGAJUAN, self::AKSI_EDIT_PENGAJUAN],
             TiketPengujian::STATUS_DALAM_ANTREAN => [self::AKSI_TERIMA_FISIK, self::AKSI_VERIFIKASI_DIGITAL],
             TiketPengujian::STATUS_SEDANG_DIUJI => [self::AKSI_PROSES_MESIN],
             TiketPengujian::STATUS_SELESAI => [self::AKSI_UNGGAH, self::AKSI_REVISI],
+            TiketPengujian::STATUS_DIBATALKAN => [self::AKSI_BATAL_PENGAJUAN],
         ];
 
         return $map[$status] ?? [];
@@ -177,6 +188,7 @@ class AuditTrail extends Model
             TiketPengujian::STATUS_DALAM_ANTREAN => 'tu-chip--jasmine',
             TiketPengujian::STATUS_MENUNGGU => 'tu-chip--cream',
             TiketPengujian::STATUS_DITOLAK => 'bg-red-100 text-red-800 border-red-200',
+            TiketPengujian::STATUS_DIBATALKAN => 'bg-gray-100 text-gray-700 border-gray-300',
         ];
 
         return $classes[$status] ?? 'bg-gray-100 text-gray-700 border-gray-200';

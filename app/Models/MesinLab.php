@@ -58,7 +58,10 @@ class MesinLab extends Model
                 ->orWhere('instrumen', $this->nama_mesin);
         })
             ->whereDate('tanggal_uji', $tanggal)
-            ->whereNotIn('status', [TiketPengujian::STATUS_DITOLAK])
+            ->whereNotIn('status', [
+                TiketPengujian::STATUS_DITOLAK,
+                TiketPengujian::STATUS_DIBATALKAN,
+            ])
             ->count();
 
         return max(0, $this->kuota_harian - $terpakai);
