@@ -172,4 +172,172 @@ class Pbi10LaboranAntreanTest extends TestCase
         $this->assertGreaterThanOrEqual(5, MesinLab::count());
         $this->assertGreaterThan(0, AuditTrail::count());
     }
+
+    public function test_halaman_antrean_menampilkan_dropdown_pic_dan_tombol_filter_tugas_saya()
+    {
+        $laboranA = User::factory()->create([
+            'name' => 'Galuh Operator',
+            'nama_lengkap' => 'Galuh Operator',
+            'email' => 'galuh.pic@telkomuniversity.ac.id',
+            'role' => User::ROLE_LABORAN,
+        ]);
+        $laboranB = User::factory()->create([
+            'name' => 'Raka Operator',
+            'nama_lengkap' => 'Raka Operator',
+            'email' => 'raka.pic@telkomuniversity.ac.id',
+            'role' => User::ROLE_LABORAN,
+        ]);
+        $pemohon = User::factory()->create([
+            'name' => 'Pemohon UI PIC',
+            'nama_lengkap' => 'Pemohon UI PIC',
+            'nomor_induk' => '102022400777',
+            'email' => 'pemohon.uipic@student.telkomuniversity.ac.id',
+            'role' => User::ROLE_PEMOHON,
+        ]);
+
+        $tiketSaya = TiketPengujian::create([
+            'nomor_tiket' => 'TLY-UI-PIC-01',
+            'user_id' => $pemohon->id,
+            'laboran_in_charge' => $laboranA->id,
+            'nama_pemohon' => $pemohon->displayName(),
+            'nim_nip' => $pemohon->nomor_induk,
+            'fakultas' => 'Fakultas Rekayasa Industri (FRI)',
+            'prodi' => 'S1 Sistem Informasi',
+            'nama_sampel' => 'Sampel Terjadwal Saya',
+            'jenis_sampel' => 'fisik',
+            'instrumen' => 'Spektrofotometer UV-Vis',
+            'laboratorium' => 'Lab Material Maju',
+            'status' => TiketPengujian::STATUS_DALAM_ANTREAN,
+            'tanggal_uji' => now()->toDateString(),
+            'submitted_at' => now(),
+        ]);
+
+        $tiketKosong = TiketPengujian::create([
+            'nomor_tiket' => 'TLY-UI-PIC-02',
+            'user_id' => $pemohon->id,
+            'laboran_in_charge' => null,
+            'nama_pemohon' => $pemohon->displayName(),
+            'nim_nip' => $pemohon->nomor_induk,
+            'fakultas' => 'Fakultas Informatika (FIF)',
+            'prodi' => 'S1 Informatika',
+            'nama_sampel' => 'Sampel Belum Ada PIC',
+            'jenis_sampel' => 'digital',
+            'tautan_file_cloud' => 'https://drive.google.com/drive/folders/ui-pic-02',
+            'instrumen' => 'GC-MS Analyzer',
+            'laboratorium' => 'Lab Kimia Analisis',
+            'status' => TiketPengujian::STATUS_MENUNGGU,
+            'tanggal_uji' => now()->toDateString(),
+            'submitted_at' => now(),
+        ]);
+
+        $response = $this->actingAs($laboranA)->get(route('laboran.antrean.index'));
+
+        $response->assertOk()
+            ->assertDontSee('<style>', false)
+            ->assertSee('dusk="metric-tugas-saya"', false)
+            ->assertSee('dusk="filter-tugas-saya"', false)
+            ->assertSee('Tugas Saya Saja')
+            ->assertSee('PIC Laboran')
+            ->assertSee('dusk="select-pic-' . $tiketSaya->nomor_tiket . '"', false)
+            ->assertSee('dusk="select-pic-' . $tiketKosong->nomor_tiket . '"', false)
+            ->assertSee(route('laboran.antrean.assign-pic', $tiketSaya->nomor_tiket), false)
+            ->assertSee('Galuh Operator (Saya)')
+            ->assertSee('Raka Operator')
+            ->assertSee('Belum ditugaskan')
+            ->assertSee('dusk="btn-ambil-tugas-' . $tiketKosong->nomor_tiket . '"', false)
+            ->assertDontSee('dusk="btn-ambil-tugas-' . $tiketSaya->nomor_tiket . '"', false);
+    }
+
+    public function test_laboran_dapat_menugaskan_pic_dan_memfilter_tugas_saya_dari_antarmuka_antrean()
+    {
+        $laboranA = User::factory()->create([
+            'name' => 'Galuh PIC Filter',
+            'nama_lengkap' => 'Galuh PIC Filter',
+            'email' => 'galuh.filterui@telkomuniversity.ac.id',
+            'role' => User::ROLE_LABORAN,
+        ]);
+        $laboranB = User::factory()->create([
+            'name' => 'Sari PIC Filter',
+            'nama_lengkap' => 'Sari PIC Filter',
+            'email' => 'sari.filterui@telkomuniversity.ac.id',
+            'role' => User::ROLE_LABORAN,
+        ]);
+        $laboranC = User::factory()->create([
+            'name' => 'Budi Tanpa Tugas',
+            'nama_lengkap' => 'Budi Tanpa Tugas',
+            'email' => 'budi.filterui@telkomuniversity.ac.id',
+            'role' => User::ROLE_LABORAN,
+        ]);
+        $pemohon = User::factory()->create([
+            'name' => 'Pemohon Filter UI',
+            'nama_lengkap' => 'Pemohon Filter UI',
+            'nomor_induk' => '102022400888',
+            'email' => 'pemohon.filterui@student.telkomuniversity.ac.id',
+            'role' => User::ROLE_PEMOHON,
+        ]);
+
+        $tiketA = TiketPengujian::create([
+            'nomor_tiket' => 'TLY-FLT-PIC-01',
+            'user_id' => $pemohon->id,
+            'nama_pemohon' => $pemohon->displayName(),
+            'nim_nip' => $pemohon->nomor_induk,
+            'fakultas' => 'Fakultas Rekayasa Industri (FRI)',
+            'prodi' => 'S1 Sistem Informasi',
+            'nama_sampel' => 'Sampel Target A',
+            'jenis_sampel' => 'fisik',
+            'instrumen' => 'XRD Diffractometer',
+            'laboratorium' => 'Lab Material Maju',
+            'status' => TiketPengujian::STATUS_DALAM_ANTREAN,
+            'tanggal_uji' => now()->toDateString(),
+            'submitted_at' => now(),
+        ]);
+
+        $tiketB = TiketPengujian::create([
+            'nomor_tiket' => 'TLY-FLT-PIC-02',
+            'user_id' => $pemohon->id,
+            'laboran_in_charge' => $laboranB->id,
+            'nama_pemohon' => $pemohon->displayName(),
+            'nim_nip' => $pemohon->nomor_induk,
+            'fakultas' => 'Fakultas Teknik Elektro (FTE)',
+            'prodi' => 'S1 Teknik Elektro',
+            'nama_sampel' => 'Sampel Target B',
+            'jenis_sampel' => 'fisik',
+            'instrumen' => 'Oscilloscope Array',
+            'laboratorium' => 'Lab Elektronika',
+            'status' => TiketPengujian::STATUS_DALAM_ANTREAN,
+            'tanggal_uji' => now()->toDateString(),
+            'submitted_at' => now(),
+        ]);
+
+        // Tugaskan tiketA kepada laboranA sambil mempertahankan parameter filter aktif
+        $this->actingAs($laboranA)
+            ->post(route('laboran.antrean.assign-pic', $tiketA->nomor_tiket), [
+                'laboran_in_charge' => $laboranA->id,
+                'status' => 'antrean',
+                'tugas_saya' => 1,
+            ])
+            ->assertRedirect(route('laboran.antrean.index', ['status' => 'antrean', 'tugas_saya' => 1]))
+            ->assertSessionHas('status');
+
+        $this->assertEquals($laboranA->id, $tiketA->fresh()->laboran_in_charge);
+
+        // Buka filter Tugas Saya Saja -> hanya tiketA tampil, tiketB tersembunyi, hidden input & tab link tetap terjaga
+        $filtered = $this->actingAs($laboranA)
+            ->get(route('laboran.antrean.index', ['tugas_saya' => 1]));
+
+        $filtered->assertOk()
+            ->assertSee($tiketA->nomor_tiket)
+            ->assertDontSee($tiketB->nomor_tiket)
+            ->assertSee('dusk="banner-tugas-saya"', false)
+            ->assertSee('aria-pressed="true"', false)
+            ->assertSee('<input type="hidden" name="tugas_saya" value="1">', false)
+            ->assertSee('tugas_saya=1', false);
+
+        // Laboran tanpa tiket PIC melihat empty state khusus filter Tugas Saya Saja
+        $this->actingAs($laboranC)
+            ->get(route('laboran.antrean.index', ['tugas_saya' => 1]))
+            ->assertOk()
+            ->assertSee('Belum ada tiket aktif yang ditugaskan kepada Anda.')
+            ->assertSee('Tampilkan Semua Antrean');
+    }
 }
