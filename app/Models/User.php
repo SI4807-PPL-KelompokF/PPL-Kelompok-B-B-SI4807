@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\TelyujiResetPasswordNotification;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -13,7 +14,7 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
-    public const ROLE_ADMIN   = 'admin';
+    public const ROLE_ADMIN = 'admin';
     public const ROLE_LABORAN = 'laboran';
     public const ROLE_PEMOHON = 'pemohon';
 
@@ -39,6 +40,8 @@ class User extends Authenticatable
         'prodi_id',
         'foto_identitas',
         'status_validasi_ktm',
+        'is_suspended',
+        'alasan_suspend',
     ];
 
     /**
@@ -58,6 +61,7 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'is_suspended' => 'boolean',
     ];
 
     public function isAdmin(): bool
@@ -73,7 +77,13 @@ class User extends Authenticatable
     public function isPemohon(): bool
     {
         return ($this->role ?? self::ROLE_PEMOHON) === self::ROLE_PEMOHON;
-        return !$this->isAdmin() && !$this->isLaboran();
+    }
+
+    public function displayName(): string
+    {
+        $display = trim((string) ($this->nama_lengkap ?: $this->name));
+
+        return $display !== '' ? $display : (string) $this->email;
     }
 
     public function roleLabel(): string
@@ -107,6 +117,10 @@ class User extends Authenticatable
      */
     public function homeRoute(): string
     {
+        if ($this->isAdmin() && Route::has('admin.dashboard')) {
+            return route('admin.dashboard');
+        }
+
         if ($this->isAdmin() && Route::has('admin.users.index')) {
             return route('admin.users.index');
         }
@@ -116,6 +130,17 @@ class User extends Authenticatable
         }
 
         return route('home');
+    }
+
+    /**
+     * Kirim notifikasi atur ulang kata sandi berbahasa Indonesia bermerek Telyuji.
+     *
+     * @param  string  $token
+     * @return void
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new TelyujiResetPasswordNotification($token));
     }
 
     public function tiketPengujian()
@@ -172,5 +197,27 @@ class User extends Authenticatable
     public function prodi()
     {
         return $this->belongsTo(Prodi::class, 'prodi_id');
+    }
+
+    /**
+     * Tangguhkan (suspend) akun pemohon dengan alasan tertentu (PBI-02 / SPK-2).
+     */
+    public function suspendAkun(string $alasan): bool
+    {
+        return $this->update([
+            'is_suspended' => true,
+            'alasan_suspend' => $alasan,
+        ]);
+    }
+
+    /**
+     * Cabut status suspend pemohon (PBI-02 / SPK-2).
+     */
+    public function cabutSuspend(): bool
+    {
+        return $this->update([
+            'is_suspended' => false,
+            'alasan_suspend' => null,
+        ]);
     }
 }

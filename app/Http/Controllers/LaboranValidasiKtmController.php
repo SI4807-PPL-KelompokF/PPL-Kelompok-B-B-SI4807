@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\NotifikasiService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 class LaboranValidasiKtmController extends Controller
@@ -98,6 +100,8 @@ class LaboranValidasiKtmController extends Controller
         $user->status_validasi_ktm = 'Tervalidasi';
         $user->save();
 
+        app(NotifikasiService::class)->notifyKtmApproved($user, Auth::user());
+
         $nama = $user->nama_lengkap ?? $user->name;
         $nim = $user->nomor_induk ? " ({$user->nomor_induk})" : '';
 
@@ -115,6 +119,9 @@ class LaboranValidasiKtmController extends Controller
 
         $user->status_validasi_ktm = 'Ditolak';
         $user->save();
+
+        $alasan = $request->input('catatan_penolakan') ?? $request->input('alasan');
+        app(NotifikasiService::class)->notifyKtmRejected($user, $alasan, Auth::user());
 
         $nama = $user->nama_lengkap ?? $user->name;
         $nim = $user->nomor_induk ? " ({$user->nomor_induk})" : '';

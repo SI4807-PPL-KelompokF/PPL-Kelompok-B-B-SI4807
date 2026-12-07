@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    $currentUser = Auth::user();
+    $isKtmValidated = $currentUser && $currentUser->isValidasiKtm();
+    $isKtmRejected = $currentUser && $currentUser->isKtmDitolak();
+@endphp
 <div class="relative overflow-hidden">
     <x-bg-pattern uid="home-pat" />
     <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-10">
@@ -9,10 +14,15 @@
             <div class="tu-reveal">
                 <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-gray-950 leading-[1.05]">Dashboard Layanan Pengujian</h1>
                 <p class="mt-4 max-w-xl text-sm sm:text-base leading-relaxed text-gray-600">
-                    Selamat datang kembali, <span class="font-semibold text-gray-950">{{ Auth::user()->name }}</span>. Kelola pengujian laboratorium Anda di sini.
+                    Selamat datang kembali, <span class="font-semibold text-gray-950">{{ $currentUser->displayName() }}</span>. Kelola pengujian laboratorium Anda di sini.
                 </p>
             </div>
             <div class="tu-reveal [--d:120ms] flex flex-wrap items-center gap-3">
+                @if (Route::has('profil.show'))
+                    <a href="{{ route('profil.show') }}" dusk="btn-profil-ktm" class="tu-btn tu-btn--ghost tu-btn--sm">
+                        <span>Profil &amp; Validasi KTM</span>
+                    </a>
+                @endif
                 <a href="{{ route('pengajuan.create') }}" dusk="btn-tambah-pengajuan-baru" class="tu-btn">
                     <span aria-hidden="true">+</span>
                     <span>Buat Pengajuan Sampel Baru</span>
@@ -20,9 +30,61 @@
             </div>
         </div>
 
+        @if (Auth::user()->is_suspended)
+            <div class="rounded-xl border border-red-300 bg-red-50 p-4 sm:p-5 flex items-start gap-4 text-red-900 shadow-sm" dusk="suspended-banner" role="alert">
+                <div class="rounded-full bg-red-100 p-2 text-red-600 shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                </div>
+                <div class="flex-1">
+                    <h3 class="text-base font-bold text-red-800">Akun Anda Sedang Ditangguhkan (Suspended)</h3>
+                    <p class="mt-1 text-sm text-red-700 leading-relaxed">
+                        Akses pembuatan pengajuan laboratorium dinonaktifkan sementara oleh Laboran dengan alasan:
+                        <strong class="font-semibold text-red-900">{{ Auth::user()->alasan_suspend ?: 'Pelanggaran tata tertib / SOP laboratorium.' }}</strong>
+                    </p>
+                    <p class="mt-2 text-xs text-red-600">
+                        Silakan hubungi staf Laboran atau bagian operasional laboratorium kampus untuk informasi lebih lanjut mengenai pemulihan akun.
+                    </p>
+                </div>
+            </div>
+        @endif
+
+        @if ($errors->has('suspended'))
+            <div class="rounded-xl border border-red-300 bg-red-50 p-4 text-sm font-medium text-red-800 shadow-sm" role="alert">
+                {{ $errors->first('suspended') }}
+            </div>
+        @endif
+
         @if (session('status'))
             <div class="tu-alert" role="alert">
                 {{ session('status') }}
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="tu-alert tu-alert--danger" role="alert">
+                {{ $errors->first() }}
+            </div>
+        @endif
+
+        @if ($currentUser && !$isKtmValidated && Route::has('profil.show'))
+            <div class="tu-alert {{ $isKtmRejected ? 'tu-alert--danger' : 'tu-alert--warning' }} flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" dusk="banner-status-ktm-home" role="status">
+                <div>
+                    @if ($isKtmRejected)
+                        <p class="font-semibold">Validasi KTM Anda ditolak oleh Laboran.</p>
+                        <p class="text-xs opacity-90 mt-0.5">Silakan perbarui profil akademik dan unggah ulang foto KTM yang terbaca jelas.</p>
+                    @elseif (!$currentUser->isProfilLengkap() || empty($currentUser->foto_identitas))
+                        <p class="font-semibold">Profil akademik &amp; identitas KTM Anda belum lengkap.</p>
+                        <p class="text-xs opacity-90 mt-0.5">Lengkapi NIM/NIP, Fakultas, Prodi, dan foto KTM agar data terisi otomatis saat pengajuan.</p>
+                    @else
+                        <p class="font-semibold">Berkas KTM Anda sedang menunggu verifikasi Laboran.</p>
+                        <p class="text-xs opacity-90 mt-0.5">Anda dapat memantau status validasi identitas pada halaman Profil &amp; KTM.</p>
+                    @endif
+                </div>
+                <a href="{{ route('profil.show') }}" class="tu-btn tu-btn--sm shrink-0 self-start sm:self-center">
+                    <span>Kelola Profil &amp; KTM</span>
+                </a>
             </div>
         @endif
 
@@ -37,9 +99,9 @@
                 </div>
                 <div class="tu-metric tu-reveal px-5 sm:px-7 py-8 border-b lg:border-b-0 lg:border-r border-gray-200 [--c:#F7D488] [--d:80ms]">
                     <span class="tu-tick"></span>
-                    <p class="tu-eyebrow mt-5 text-amber-800">Menunggu Verifikasi</p>
+                    <p class="tu-eyebrow mt-5 text-amber-800">Menunggu &amp; Antrean</p>
                     <p class="mt-2 text-5xl font-extrabold tracking-tight text-gray-950 tabular-nums"><span data-count="{{ $metrics['menunggu'] ?? 0 }}">{{ $metrics['menunggu'] ?? 0 }}</span></p>
-                    <p class="mt-2 text-xs text-amber-700">Dalam antrean laboran</p>
+                    <p class="mt-2 text-xs text-amber-700">Verifikasi &amp; antrean laboran</p>
                 </div>
                 <div class="tu-metric tu-reveal px-5 sm:px-7 py-8 border-r border-gray-200 [--c:#F26A2D] [--d:160ms]">
                     <span class="tu-tick"></span>
@@ -99,7 +161,7 @@
                                         @elseif ($tiket->status === 'Ditolak')
                                             <span class="tu-chip bg-red-100 text-red-800 border-red-200">Ditolak</span>
                                         @else
-                                            <span class="tu-chip tu-chip--cream">Menunggu Fisik</span>
+                                            <span class="tu-chip tu-chip--cream">Menunggu Verifikasi</span>
                                         @endif
                                     </td>
                                     <td class="px-5 sm:px-7 py-3 align-top text-right whitespace-nowrap">
@@ -107,10 +169,14 @@
                                             <a href="{{ route('pengajuan.resi.download', $tiket->nomor_tiket) }}" dusk="download-resi-{{ $tiket->nomor_tiket }}" title="Unduh Resi E-Ticket Barcode" class="tu-btn tu-btn--sm tu-btn--ghost !py-1 !px-2.5 text-xs">
                                                 <span>Resi PDF</span>
                                             </a>
-                                            @if ($tiket->isCompleted() && $tiket->dokumenHasil)
+                                            @if ($tiket->canDownloadHasil())
                                                 <a href="{{ route('pemohon.pengujian.download', $tiket->nomor_tiket) }}" dusk="download-lhu-{{ $tiket->nomor_tiket }}" class="tu-btn tu-btn--sm !py-1 !px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600">
                                                     <span>Unduh LHU</span>
                                                 </a>
+                                            @else
+                                                <button type="button" disabled aria-disabled="true" dusk="download-lhu-disabled-{{ $tiket->nomor_tiket }}" title="Dokumen LHU hanya dapat diunduh setelah status pengajuan Selesai" class="tu-btn tu-btn--sm tu-btn--ghost !py-1 !px-2.5 text-xs opacity-50 cursor-not-allowed">
+                                                    <span>Unduh LHU</span>
+                                                </button>
                                             @endif
                                         </div>
                                     </td>

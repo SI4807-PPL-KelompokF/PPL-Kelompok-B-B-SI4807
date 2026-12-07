@@ -22,6 +22,7 @@
 
     <!-- Styles -->
     <link href="{{ asset(mix('css/app.css')) }}" rel="stylesheet">
+    @stack('styles')
 
     <script>
         (function () {
@@ -42,54 +43,104 @@
     <div id="app" class="min-h-full flex flex-col">
         <header id="tu-header" class="tu-header sticky top-0 z-40">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex justify-between h-16 items-center">
+                <div class="flex justify-between h-16 items-center gap-4">
                     <!-- Brand / Logo -->
-                    <a href="{{ url('/') }}" class="tu-brand flex items-center gap-3 rounded-md" aria-label="Telyuji - Beranda">
+                    <a href="{{ url('/') }}" class="tu-brand flex items-center gap-3 rounded-md shrink-0" aria-label="Telyuji - Beranda">
                         <x-brand-logo />
                     </a>
 
-                    <!-- Section links (Desktop) -->
-                    <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-gray-600" aria-label="Navigasi utama">
-                        <a href="{{ url('/') }}#alur" class="tu-link">Alur</a>
-                        <a href="{{ url('/') }}#katalog-lab" class="tu-link">Katalog</a>
-                        <a href="{{ url('/') }}#faq" class="tu-link">FAQ</a>
-                        @auth
-                            @if (Route::has('admin.users.index') && Auth::user()->isAdmin())
-                                <a href="{{ route('admin.users.index') }}" dusk="nav-admin-users" class="tu-link font-semibold text-gray-900">
-                                    Manajemen Pengguna
-                                </a>
+                    <!-- Section & Role Navigation (Desktop) -->
+                    <nav class="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium text-gray-600" aria-label="Navigasi utama">
+                        @guest
+                            <a href="{{ url('/') }}#alur" class="tu-link">Alur</a>
+                            <a href="{{ url('/') }}#katalog-lab" class="tu-link">Katalog</a>
+                            <a href="{{ url('/') }}#faq" class="tu-link">FAQ</a>
+                        @else
+                            @if (Auth::user()->isAdmin())
+                                @if (Route::has('admin.dashboard'))
+                                    <a href="{{ route('admin.dashboard') }}" dusk="nav-admin-dashboard"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('admin.dashboard', 'home') ? 'is-active' : '' }}">
+                                        Dasbor Analitik
+                                    </a>
+                                @endif
+                                @if (Route::has('admin.users.index'))
+                                    <a href="{{ route('admin.users.index') }}" dusk="nav-admin-users"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('admin.users.*') ? 'is-active' : '' }}">
+                                        Manajemen Pengguna
+                                    </a>
+                                @endif
                                 @if (Route::has('admin.master.fakultas-prodi.index'))
-                                    <a href="{{ route('admin.master.fakultas-prodi.index') }}" dusk="nav-admin-master-fakultas" class="tu-link font-semibold text-gray-900">
+                                    <a href="{{ route('admin.master.fakultas-prodi.index') }}" dusk="nav-admin-master-fakultas"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('admin.master.*', 'admin.fakultas.*', 'admin.prodi.*') ? 'is-active' : '' }}">
                                         Master Fakultas &amp; Prodi
                                     </a>
                                 @endif
-                            @elseif (Route::has('laboran.pengujian.index') && Auth::user()->isLaboran())
-                                <a href="{{ route('laboran.pengujian.index') }}" dusk="nav-laboran-pbi13" class="tu-link font-semibold text-gray-900">
-                                    Panel Laboran
-                                </a>
+                                @if (Route::has('admin.mesin.index'))
+                                    <a href="{{ route('admin.mesin.index') }}" dusk="nav-admin-mesin"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('admin.mesin.*') ? 'is-active' : '' }}">
+                                        Katalog Mesin
+                                    </a>
+                                @endif
+                                @if (Route::has('admin.audit-trail.index'))
+                                    <a href="{{ route('admin.audit-trail.index') }}" dusk="nav-admin-audit-trail"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('admin.audit-trail.*') ? 'is-active' : '' }}">
+                                        Audit Trail
+                                    </a>
+                                @endif
+                            @elseif (Auth::user()->isLaboran())
+                                @if (Route::has('laboran.antrean.index'))
+                                    <a href="{{ route('laboran.antrean.index') }}" dusk="nav-laboran-antrean"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('laboran.antrean.*') ? 'is-active' : '' }}">
+                                        Antrean Fisik
+                                    </a>
+                                @endif
+                                @if (Route::has('laboran.pengujian.index'))
+                                    <a href="{{ route('laboran.pengujian.index') }}" dusk="nav-laboran-pbi13"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('laboran.pengujian.*', 'home') ? 'is-active' : '' }}">
+                                        Hasil Uji
+                                    </a>
+                                @endif
                                 @if (Route::has('laboran.validasi.ktm.index'))
-                                    <a href="{{ route('laboran.validasi.ktm.index') }}" dusk="nav-laboran-validasi-ktm" class="tu-link font-semibold text-gray-900">
+                                    <a href="{{ route('laboran.validasi.ktm.index') }}" dusk="nav-laboran-validasi-ktm"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('laboran.validasi.ktm.*') ? 'is-active' : '' }}">
                                         Validasi KTM
                                     </a>
                                 @endif
+                                @if (Route::has('laboran.suspend.index'))
+                                    <a href="{{ route('laboran.suspend.index') }}" dusk="nav-laboran-suspend"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('laboran.suspend.*') ? 'is-active' : '' }}">
+                                        Kelola Suspend
+                                    </a>
+                                @endif
+                                @if (Route::has('laboran.sop.index'))
+                                    <a href="{{ route('laboran.sop.index') }}" dusk="nav-laboran-sop"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('laboran.sop.*') ? 'is-active' : '' }}">
+                                        Kelola SOP
+                                    </a>
+                                @endif
                             @else
-                                <a href="{{ route('home') }}" dusk="nav-pemohon-dashboard" class="tu-link font-semibold text-gray-900">
+                                <a href="{{ route('home') }}" dusk="nav-pemohon-dashboard"
+                                   class="tu-link font-semibold text-gray-900 {{ request()->routeIs('home') ? 'is-active' : '' }}">
                                     Dashboard
                                 </a>
-                                <a href="{{ route('pengajuan.create') }}" dusk="nav-buat-pengajuan" class="tu-link font-semibold text-racing-red">
-                                    + Buat Pengajuan
-                                </a>
+                                @if (Route::has('profil.show'))
+                                    <a href="{{ route('profil.show') }}" dusk="nav-pemohon-profil"
+                                       class="tu-link font-semibold text-gray-900 {{ request()->routeIs('profil.*') ? 'is-active' : '' }}">
+                                        Profil &amp; KTM
+                                    </a>
+                                @endif
+                                @if (Route::has('pengajuan.create'))
+                                    <a href="{{ route('pengajuan.create') }}" dusk="nav-buat-pengajuan"
+                                       class="tu-link font-semibold text-racing-red {{ request()->routeIs('pengajuan.create') ? 'is-active' : '' }}">
+                                        + Buat Pengajuan
+                                    </a>
+                                @endif
                             @endif
-                            @if (Route::has('admin.dashboard') && Auth::user()->isAdmin())
-                                <a href="{{ route('admin.dashboard') }}" dusk="nav-admin-dashboard" class="tu-link font-semibold text-gray-900">
-                                    Dasbor Admin
-                                </a>
-                            @endif
-                        @endauth
+                        @endguest
                     </nav>
 
                     <!-- Auth links + Theme toggle + Mobile menu button -->
-                    <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
                         <button type="button" id="themeToggleBtn" dusk="theme-toggle" aria-label="Ganti mode gelap atau terang" title="Mode Gelap / Terang" class="tu-theme-btn">
                             <svg class="tu-theme-icon tu-theme-icon--sun w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <circle cx="12" cy="12" r="4" stroke-width="2" />
@@ -113,13 +164,109 @@
                                 </a>
                             @endif
                         @else
-                            <div class="flex items-center gap-3">
-                                <span class="hidden sm:inline text-sm font-medium text-gray-700">
-                                    {{ Auth::user()->name }}
+                            <div class="flex items-center gap-2.5 sm:gap-3">
+                                <span class="hidden lg:inline text-sm font-medium text-gray-700 max-w-[160px] truncate">
+                                    {{ Auth::user()->displayName() }}
                                 </span>
                                 <span dusk="header-role-badge" class="tu-chip {{ Auth::user()->roleChipClass() }}">
                                     {{ Auth::user()->roleLabel() }}
                                 </span>
+                                @if (Route::has('password.change.edit'))
+                                    <a href="{{ route('password.change.edit') }}"
+                                       dusk="nav-change-password"
+                                       title="Ubah Kata Sandi"
+                                       aria-label="Ubah Kata Sandi"
+                                       class="inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors {{ request()->routeIs('password.change.*') ? 'border-racing-red bg-red-50 text-racing-red' : 'border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-950' }}">
+                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                            <rect x="4" y="11" width="16" height="10" rx="2"/>
+                                            <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke-linecap="round"/>
+                                        </svg>
+                                    </a>
+                                @endif
+                                @if (Route::has('notifications.index'))
+                                    @php
+                                        $unreadNotifTotal = (int) ($navUnreadNotificationCount ?? 0);
+                                        $recentNotifList = $navRecentNotifications ?? collect();
+                                        $unreadBadgeLabel = $unreadNotifTotal > 99 ? '99+' : (string) $unreadNotifTotal;
+                                    @endphp
+                                    <div class="relative" id="notifRoot" dusk="notif-root">
+                                        <button type="button"
+                                                id="notifBellBtn"
+                                                dusk="notif-bell-btn"
+                                                aria-expanded="false"
+                                                aria-controls="notifDropdown"
+                                                aria-label="Pusat Notifikasi"
+                                                title="Notifikasi"
+                                                class="tu-notif-btn">
+                                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                            </svg>
+                                            @if ($unreadNotifTotal > 0)
+                                                <span dusk="notif-unread-badge" class="tu-notif-badge">{{ $unreadBadgeLabel }}</span>
+                                            @endif
+                                        </button>
+
+                                        <div id="notifDropdown" dusk="notif-dropdown" class="tu-notif-dropdown hidden" role="region" aria-label="Notifikasi Terbaru">
+                                            <div class="tu-notif-head">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="text-xs font-bold text-gray-950">Notifikasi</span>
+                                                    @if ($unreadNotifTotal > 0)
+                                                        <span class="tu-mono text-[11px] font-semibold text-racing-red">{{ $unreadNotifTotal }} belum dibaca</span>
+                                                    @endif
+                                                </div>
+                                                @if ($unreadNotifTotal > 0 && Route::has('notifications.read-all'))
+                                                    <form method="POST" action="{{ route('notifications.read-all') }}">
+                                                        @csrf
+                                                        <button type="submit" dusk="notif-mark-all-read" class="text-[11px] font-semibold text-racing-red hover:underline">
+                                                            Tandai semua sudah dibaca
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </div>
+
+                                            @if ($recentNotifList->isNotEmpty())
+                                                <div class="max-h-80 overflow-y-auto divide-y divide-gray-100">
+                                                    @foreach ($recentNotifList as $notif)
+                                                        @php
+                                                            $data = is_array($notif->data) ? $notif->data : [];
+                                                            $tone = $data['tone'] ?? 'info';
+                                                            $dotTone = in_array($tone, ['success', 'danger', 'warning', 'info'], true) ? $tone : 'info';
+                                                        @endphp
+                                                        <form method="POST" action="{{ route('notifications.read', $notif->id) }}">
+                                                            @csrf
+                                                            <button type="submit"
+                                                                    dusk="notif-item-{{ $notif->id }}"
+                                                                    class="tu-notif-item {{ $notif->read_at === null ? 'tu-notif-item--unread' : '' }}">
+                                                                <span class="tu-notif-dot tu-notif-dot--{{ $dotTone }}" aria-hidden="true"></span>
+                                                                <span class="min-w-0 flex-1">
+                                                                    <span class="block text-xs font-bold text-gray-950 leading-snug">{{ $data['title'] ?? 'Pembaruan Aktivitas' }}</span>
+                                                                    <span class="mt-0.5 block text-[11px] leading-relaxed text-gray-600">{{ $data['message'] ?? '' }}</span>
+                                                                    <span class="tu-mono mt-1 block text-[10px] text-gray-400">
+                                                                        {{ $notif->created_at ? $notif->created_at->diffForHumans() : 'Baru saja' }}
+                                                                        @if ($notif->read_at === null)
+                                                                            &middot; Belum dibaca
+                                                                        @endif
+                                                                    </span>
+                                                                </span>
+                                                            </button>
+                                                        </form>
+                                                    @endforeach
+                                                </div>
+                                            @else
+                                                <div dusk="notif-empty" class="px-4 py-7 text-center">
+                                                    <p class="text-xs font-semibold text-gray-900">Belum ada notifikasi</p>
+                                                    <p class="mt-1 text-[11px] text-gray-500">Kabar validasi KTM, progres sampel, dan hasil uji akan muncul di sini.</p>
+                                                </div>
+                                            @endif
+
+                                            <div class="tu-notif-foot">
+                                                <a href="{{ route('notifications.index') }}" dusk="notif-view-all" class="tu-link text-xs font-semibold text-gray-900">
+                                                    Lihat semua notifikasi &rarr;
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endif
                                 <a href="{{ route('logout') }}"
                                    onclick="event.preventDefault(); document.getElementById('logout-form').submit();"
                                    class="tu-btn tu-btn--sm tu-btn--ghost">
@@ -147,38 +294,79 @@
             <!-- Mobile navigation drawer -->
             <nav id="mobileMenu" class="md:hidden hidden border-t border-gray-200 bg-white" aria-label="Navigasi mobile">
                 <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col divide-y divide-gray-100 text-sm font-medium text-gray-700">
-                    <a href="{{ url('/') }}#alur" data-mobile-link class="py-2.5 flex items-center justify-between transition-colors hover:text-tiger-flame">
-                        <span>Alur Pengujian</span>
-                        <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
-                    </a>
-                    <a href="{{ url('/') }}#katalog-lab" data-mobile-link class="py-2.5 flex items-center justify-between transition-colors hover:text-tiger-flame">
-                        <span>Katalog Laboratorium</span>
-                        <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
-                    </a>
-                    <a href="{{ url('/') }}#faq" data-mobile-link class="py-2.5 flex items-center justify-between transition-colors hover:text-tiger-flame">
-                        <span>Pertanyaan Umum (FAQ)</span>
-                        <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
-                    </a>
-                    @auth
-                        @if (Route::has('admin.users.index') && Auth::user()->isAdmin())
-                            <a href="{{ route('admin.users.index') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
-                                <span>Manajemen Pengguna</span>
-                                <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
-                            </a>
+                    @guest
+                        <a href="{{ url('/') }}#alur" data-mobile-link class="py-2.5 flex items-center justify-between transition-colors hover:text-tiger-flame">
+                            <span>Alur Pengujian</span>
+                            <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                        </a>
+                        <a href="{{ url('/') }}#katalog-lab" data-mobile-link class="py-2.5 flex items-center justify-between transition-colors hover:text-tiger-flame">
+                            <span>Katalog Laboratorium</span>
+                            <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                        </a>
+                        <a href="{{ url('/') }}#faq" data-mobile-link class="py-2.5 flex items-center justify-between transition-colors hover:text-tiger-flame">
+                            <span>Pertanyaan Umum (FAQ)</span>
+                            <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                        </a>
+                    @else
+                        @if (Auth::user()->isAdmin())
+                            @if (Route::has('admin.dashboard'))
+                                <a href="{{ route('admin.dashboard') }}" data-mobile-link dusk="mobile-nav-admin-dashboard" class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
+                                    <span>Dasbor Analitik Admin</span>
+                                    <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
+                            @if (Route::has('admin.users.index'))
+                                <a href="{{ route('admin.users.index') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
+                                    <span>Manajemen Pengguna</span>
+                                    <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
                             @if (Route::has('admin.master.fakultas-prodi.index'))
                                 <a href="{{ route('admin.master.fakultas-prodi.index') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
                                     <span>Master Fakultas &amp; Prodi</span>
                                     <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
                                 </a>
                             @endif
-                        @elseif (Route::has('laboran.pengujian.index') && Auth::user()->isLaboran())
-                            <a href="{{ route('laboran.pengujian.index') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
-                                <span>Panel Laboran</span>
-                                <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
-                            </a>
+                            @if (Route::has('admin.mesin.index'))
+                                <a href="{{ route('admin.mesin.index') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
+                                    <span>Katalog Mesin Lab</span>
+                                    <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
+                            @if (Route::has('admin.audit-trail.index'))
+                                <a href="{{ route('admin.audit-trail.index') }}" dusk="mobile-nav-admin-audit-trail" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
+                                    <span>Audit Trail Sistem</span>
+                                    <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
+                        @elseif (Auth::user()->isLaboran())
+                            @if (Route::has('laboran.antrean.index'))
+                                <a href="{{ route('laboran.antrean.index') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
+                                    <span>Antrean Fisik &amp; Digital</span>
+                                    <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
+                            @if (Route::has('laboran.pengujian.index'))
+                                <a href="{{ route('laboran.pengujian.index') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
+                                    <span>Unggah &amp; Revisi Hasil Uji</span>
+                                    <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
                             @if (Route::has('laboran.validasi.ktm.index'))
                                 <a href="{{ route('laboran.validasi.ktm.index') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
                                     <span>Validasi KTM</span>
+                                    <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
+                            @if (Route::has('laboran.suspend.index'))
+                                <a href="{{ route('laboran.suspend.index') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
+                                    <span>Kelola Suspend</span>
+                                    <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
+                            @if (Route::has('laboran.sop.index'))
+                                <a href="{{ route('laboran.sop.index') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
+                                    <span>Kelola SOP Sampel</span>
                                     <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
                                 </a>
                             @endif
@@ -187,18 +375,32 @@
                                 <span>Dashboard Pengujian</span>
                                 <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
                             </a>
-                            <a href="{{ route('pengajuan.create') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-racing-red transition-colors hover:text-tiger-flame">
-                                <span>+ Buat Pengajuan Uji Baru</span>
-                                <span class="text-xs text-racing-red" aria-hidden="true">&rarr;</span>
-                            </a>
+                            @if (Route::has('profil.show'))
+                                <a href="{{ route('profil.show') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
+                                    <span>Profil &amp; Validasi KTM</span>
+                                    <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
+                            @if (Route::has('pengajuan.create'))
+                                <a href="{{ route('pengajuan.create') }}" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold text-racing-red transition-colors hover:text-tiger-flame">
+                                    <span>+ Buat Pengajuan Uji Baru</span>
+                                    <span class="text-xs text-racing-red" aria-hidden="true">&rarr;</span>
+                                </a>
+                            @endif
                         @endif
-                        @if (Route::has('admin.dashboard') && Auth::user()->isAdmin())
-                            <a href="{{ route('admin.dashboard') }}" data-mobile-link dusk="mobile-nav-admin-dashboard" class="py-2.5 flex items-center justify-between font-semibold text-gray-900 transition-colors hover:text-tiger-flame">
-                                <span>Dasbor Analitik Admin</span>
+                        @if (Route::has('notifications.index'))
+                            <a href="{{ route('notifications.index') }}" dusk="mobile-nav-notifications" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold {{ request()->routeIs('notifications.*') ? 'text-racing-red' : 'text-gray-900' }} transition-colors hover:text-tiger-flame">
+                                <span>Notifikasi ({{ (int) ($navUnreadNotificationCount ?? 0) }})</span>
                                 <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
                             </a>
                         @endif
-                    @endauth
+                        @if (Route::has('password.change.edit'))
+                            <a href="{{ route('password.change.edit') }}" dusk="mobile-nav-change-password" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold {{ request()->routeIs('password.change.*') ? 'text-racing-red' : 'text-gray-900' }} transition-colors hover:text-tiger-flame">
+                                <span>Ubah Kata Sandi</span>
+                                <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                            </a>
+                        @endif
+                    @endguest
                 </div>
             </nav>
         </header>
@@ -226,7 +428,7 @@
                         <a href="{{ url('/') }}#faq" class="tu-link block w-fit text-gray-700">Pertanyaan umum</a>
                     </nav>
                     <nav class="md:col-span-3 text-sm space-y-2.5" aria-label="Akun">
-                        <p class="text-xs font-semibold text-gray-400 mb-4">Akun</p>
+                        <p class="text-xs font-semibold text-gray-400 mb-4">Ruang Kerja</p>
                         @guest
                             @if (Route::has('login'))
                                 <a href="{{ route('login') }}" class="tu-link block w-fit text-gray-700">Masuk</a>
@@ -235,15 +437,50 @@
                                 <a href="{{ route('register') }}" class="tu-link block w-fit text-gray-700">Daftar pemohon</a>
                             @endif
                         @else
-                            <a href="{{ Auth::user()->homeRoute() }}" class="tu-link block w-fit text-gray-700">
-                                @if (Auth::user()->isAdmin())
-                                    Manajemen Pengguna
-                                @elseif (Auth::user()->isLaboran())
-                                    Panel Laboran
-                                @else
-                                    Dashboard Pengujian
+                            @if (Auth::user()->isAdmin())
+                                @if (Route::has('admin.dashboard'))
+                                    <a href="{{ route('admin.dashboard') }}" class="tu-link block w-fit text-gray-700">Dasbor Analitik</a>
                                 @endif
-                            </a>
+                                @if (Route::has('admin.users.index'))
+                                    <a href="{{ route('admin.users.index') }}" class="tu-link block w-fit text-gray-700">Manajemen Pengguna</a>
+                                @endif
+                                @if (Route::has('admin.master.fakultas-prodi.index'))
+                                    <a href="{{ route('admin.master.fakultas-prodi.index') }}" class="tu-link block w-fit text-gray-700">Master Fakultas &amp; Prodi</a>
+                                @endif
+                                @if (Route::has('admin.mesin.index'))
+                                    <a href="{{ route('admin.mesin.index') }}" class="tu-link block w-fit text-gray-700">Katalog Mesin Lab</a>
+                                @endif
+                                @if (Route::has('admin.audit-trail.index'))
+                                    <a href="{{ route('admin.audit-trail.index') }}" class="tu-link block w-fit text-gray-700">Audit Trail Sistem</a>
+                                @endif
+                            @elseif (Auth::user()->isLaboran())
+                                @if (Route::has('laboran.antrean.index'))
+                                    <a href="{{ route('laboran.antrean.index') }}" class="tu-link block w-fit text-gray-700">Antrean Fisik &amp; Digital</a>
+                                @endif
+                                @if (Route::has('laboran.pengujian.index'))
+                                    <a href="{{ route('laboran.pengujian.index') }}" class="tu-link block w-fit text-gray-700">Unggah &amp; Revisi Hasil Uji</a>
+                                @endif
+                                @if (Route::has('laboran.validasi.ktm.index'))
+                                    <a href="{{ route('laboran.validasi.ktm.index') }}" class="tu-link block w-fit text-gray-700">Validasi KTM</a>
+                                @endif
+                                @if (Route::has('laboran.sop.index'))
+                                    <a href="{{ route('laboran.sop.index') }}" class="tu-link block w-fit text-gray-700">Kelola SOP Sampel</a>
+                                @endif
+                            @else
+                                <a href="{{ route('home') }}" class="tu-link block w-fit text-gray-700">Dashboard Pengujian</a>
+                                @if (Route::has('pengajuan.create'))
+                                    <a href="{{ route('pengajuan.create') }}" class="tu-link block w-fit text-gray-700">Buat Pengajuan Baru</a>
+                                @endif
+                                @if (Route::has('profil.show'))
+                                    <a href="{{ route('profil.show') }}" class="tu-link block w-fit text-gray-700">Profil &amp; Validasi KTM</a>
+                                @endif
+                            @endif
+                            @if (Route::has('notifications.index'))
+                                <a href="{{ route('notifications.index') }}" class="tu-link block w-fit text-gray-700">Pusat Notifikasi</a>
+                            @endif
+                            @if (Route::has('password.change.edit'))
+                                <a href="{{ route('password.change.edit') }}" class="tu-link block w-fit text-gray-700">Ubah Kata Sandi</a>
+                            @endif
                         @endguest
                     </nav>
                 </div>
@@ -296,6 +533,32 @@
                 });
             }
 
+            // Notification bell dropdown toggle
+            var notifRoot = document.getElementById('notifRoot');
+            var notifBtn = document.getElementById('notifBellBtn');
+            var notifDropdown = document.getElementById('notifDropdown');
+            function setNotifOpen(open) {
+                if (!notifBtn || !notifDropdown) return;
+                notifDropdown.classList.toggle('hidden', !open);
+                notifBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+            if (notifBtn && notifDropdown && notifRoot) {
+                notifBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    setNotifOpen(notifDropdown.classList.contains('hidden'));
+                });
+                document.addEventListener('click', function (e) {
+                    if (!notifRoot.contains(e.target)) {
+                        setNotifOpen(false);
+                    }
+                });
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') {
+                        setNotifOpen(false);
+                    }
+                });
+            }
+
             // Dark mode toggle (persisted in localStorage)
             var themeBtn = document.getElementById('themeToggleBtn');
             function syncThemeBtn() {
@@ -311,6 +574,7 @@
                         localStorage.setItem('tu-theme', isDark ? 'dark' : 'light');
                     } catch (e) {}
                     syncThemeBtn();
+                    window.dispatchEvent(new CustomEvent('tu:themechange', { detail: { dark: isDark } }));
                 });
             }
 
@@ -437,7 +701,7 @@
         })();
     </script>
 
-    {{-- Slot untuk script tambahan halaman (misal: Chart.js di dashboard admin) --}}
+    {{-- Slot untuk script tambahan halaman (misal: Chart.js di dashboard admin, Quill di editor SOP) --}}
     @stack('scripts')
 </body>
 </html>

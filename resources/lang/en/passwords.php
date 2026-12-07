@@ -13,10 +13,10 @@ return [
     |
     */
 
-    'reset' => 'Your password has been reset!',
-    'sent' => 'We have emailed your password reset link!',
-    'throttled' => 'Please wait before retrying.',
-    'token' => 'This password reset token is invalid.',
-    'user' => "We can't find a user with that email address.",
+    'reset' => 'Kata sandi Anda berhasil diperbarui!',
+    'sent' => 'Tautan atur ulang kata sandi telah kami kirimkan ke email Anda.',
+    'throttled' => 'Mohon tunggu beberapa saat sebelum mencoba lagi.',
+    'token' => 'Token atur ulang kata sandi tidak valid atau sudah kedaluwarsa.',
+    'user' => 'Kami tidak menemukan akun dengan alamat email tersebut.',
 
 ];
