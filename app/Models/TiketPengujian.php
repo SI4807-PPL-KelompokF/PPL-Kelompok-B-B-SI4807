@@ -106,9 +106,19 @@ class TiketPengujian extends Model
     /**
      * Pesan diskusi & catatan tiket (PBI-17).
      */
+    public function diskusiTiket()
+    {
+        return $this->hasMany(DiskusiTiket::class, 'tiket_pengujian_id')
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc');
+    }
+
+    /**
+     * Alias kompatibilitas relasi diskusiPengajuan -> diskusiTiket.
+     */
     public function diskusiPengajuan()
     {
-        return $this->hasMany(DiskusiPengajuan::class, 'tiket_pengujian_id')->orderBy('waktu_kirim', 'asc');
+        return $this->diskusiTiket();
     }
 
     /**

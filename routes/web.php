@@ -12,7 +12,7 @@ use App\Http\Controllers\LaboranHasilUjiController;
 use App\Http\Controllers\LaboranSopController;
 use App\Http\Controllers\LaboranSuspendController;
 use App\Http\Controllers\LaboranValidasiKtmController;
-use App\Http\Controllers\DiskusiPengajuanController;
+use App\Http\Controllers\DiskusiTiketController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PengajuanUjiController;
@@ -87,7 +87,7 @@ Route::middleware('auth')->group(function () {
         ->name('pemohon.pengujian.download');
 
     // PBI-17 (SPK-17): Diskusi & Catatan Tiket Pengajuan
-    Route::post('/pengajuan/{nomorTiket}/diskusi', [DiskusiPengajuanController::class, 'store'])
+    Route::post('/pengajuan/{nomorTiket}/diskusi', [DiskusiTiketController::class, 'store'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('pengajuan.diskusi.store');
 });

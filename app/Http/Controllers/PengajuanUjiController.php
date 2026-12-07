@@ -135,7 +135,7 @@ class PengajuanUjiController extends Controller
      */
     public function show(string $nomorTiket)
     {
-        $tiket = TiketPengujian::with(['mesinLab', 'dokumenHasil', 'auditTrails', 'diskusiPengajuan.user'])
+        $tiket = TiketPengujian::with(['mesinLab', 'dokumenHasil', 'auditTrails', 'diskusiTiket.user'])
             ->where('nomor_tiket', $nomorTiket)
             ->firstOrFail();
 
@@ -149,7 +149,7 @@ class PengajuanUjiController extends Controller
         $barcodeSvg = $this->barcodeService->getSvg($tiket->nomor_tiket, 280, 56, true);
 
         // PBI-17: Muat pesan diskusi berdasarkan tiket, urut kronologis
-        $diskusi = $tiket->diskusiPengajuan;
+        $diskusi = $tiket->diskusiTiket;
 
         return view('pengajuan.show', [
             'tiket' => $tiket,
