@@ -266,4 +266,42 @@ class Pbi04MesinLabTest extends TestCase
 
         $this->assertEquals(3, $mesin->fresh()->kuota_harian);
     }
+
+    // ==========================================
+    // SPK-5: SISA KUOTA DAN TIKET DITOLAK
+    // ==========================================
+
+    /**
+     * SPK-5: tiket berstatus Ditolak tidak mengurangi sisa kuota harian.
+     */
+    public function test_sisa_kuota_tidak_dikurangi_tiket_berstatus_ditolak()
+    {
+        $mesin = MesinLab::create($this->payloadMesinValid([
+            'nama_mesin' => 'Mesin Uji Sisa Kuota',
+            'kuota_harian' => 2,
+        ]));
+
+        $tanggal = now()->toDateString();
+
+        foreach ([
+            ['TLY-SISA-001', TiketPengujian::STATUS_MENUNGGU],
+            ['TLY-SISA-002', TiketPengujian::STATUS_DITOLAK],
+        ] as [$nomor, $status]) {
+            TiketPengujian::create([
+                'nomor_tiket' => $nomor,
+                'nama_pemohon' => 'Peneliti Uji',
+                'nim_nip' => '102022400111',
+                'fakultas' => 'Fakultas Rekayasa Industri (FRI)',
+                'mesin_lab_id' => $mesin->id,
+                'nama_sampel' => 'Sampel ' . $nomor,
+                'instrumen' => $mesin->nama_mesin,
+                'laboratorium' => $mesin->laboratorium,
+                'status' => $status,
+                'tanggal_uji' => $tanggal,
+            ]);
+        }
+
+        // 2 slot, 1 terpakai (Menunggu), 1 Ditolak tidak dihitung, sisa = 1
+        $this->assertEquals(1, $mesin->fresh()->sisaKuotaHarian($tanggal));
+    }
 }
