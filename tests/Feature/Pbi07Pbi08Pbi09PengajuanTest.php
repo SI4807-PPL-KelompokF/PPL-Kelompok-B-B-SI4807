@@ -352,4 +352,54 @@ class Pbi07Pbi08Pbi09PengajuanTest extends TestCase
         $respLaboran = $this->actingAs($this->laboran)->get(route('pengajuan.show', $tiket->nomor_tiket));
         $respLaboran->assertStatus(200);
     }
+
+    /**
+     * SPK-5 (AC 2): pengajuan ditolak saat kuota harian mesin pada tanggal tersebut sudah penuh.
+     */
+    public function test_pengajuan_ditolak_saat_kuota_harian_mesin_penuh(): void
+    {
+        $tanggal = now()->addDays(1)->toDateString();
+
+        $mesin = MesinLab::create([
+            'nama_mesin' => 'Mesin Kuota Satu Slot',
+            'kategori_layanan' => 'Material & Kimia Terapan',
+            'laboratorium' => 'Lab Uji Kuota',
+            'status_mesin' => 'Aktif',
+            'kuota_harian' => 1,
+            'estimasi_sla_hari' => 2,
+        ]);
+
+        TiketPengujian::create([
+            'nomor_tiket' => 'TLY-KUOTA-001',
+            'nama_pemohon' => 'Peneliti Lain',
+            'nim_nip' => '102022400111',
+            'fakultas' => 'Fakultas Rekayasa Industri (FRI)',
+            'mesin_lab_id' => $mesin->id,
+            'nama_sampel' => 'Sampel Pengisi Kuota',
+            'instrumen' => $mesin->nama_mesin,
+            'laboratorium' => $mesin->laboratorium,
+            'status' => TiketPengujian::STATUS_MENUNGGU,
+            'tanggal_uji' => $tanggal,
+        ]);
+
+        $payload = [
+            'nama_pemohon' => 'Giri Pulung Nugroho',
+            'nim_nip' => '102022400284',
+            'fakultas' => 'Fakultas Rekayasa Industri (FRI)',
+            'prodi' => 'S1 Sistem Informasi',
+            'mesin_lab_id' => $mesin->id,
+            'nama_sampel' => 'Larutan Uji Kuota',
+            'deskripsi_sampel' => 'Larutan jernih volume 10 mL dalam vial kaca.',
+            'tujuan_pengujian' => 'Menguji penolakan saat kuota harian penuh.',
+            'jenis_sampel' => 'fisik',
+            'tanggal_uji' => $tanggal,
+        ];
+
+        $this->actingAs($this->pemohon)
+            ->post(route('pengajuan.store'), $payload)
+            ->assertSessionHasErrors('tanggal_uji');
+
+        $this->assertStringContainsString('penuh', session('errors')->first('tanggal_uji'));
+        $this->assertEquals(1, TiketPengujian::where('mesin_lab_id', $mesin->id)->count());
+    }
 }
