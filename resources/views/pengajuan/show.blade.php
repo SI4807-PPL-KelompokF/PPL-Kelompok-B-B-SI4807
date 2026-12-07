@@ -481,6 +481,8 @@
                 @endif
             </div>
         </div>
+
+        @include('pengajuan.partials.diskusi')
     </div>
 </div>
 @endsection
