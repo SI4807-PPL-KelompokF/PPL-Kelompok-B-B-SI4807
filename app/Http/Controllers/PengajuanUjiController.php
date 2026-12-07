@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PengajuanUjiRequest;
+use App\Http\Requests\UpdatePengajuanUjiRequest;
 use App\Models\AuditTrail;
 use App\Models\Fakultas;
 use App\Models\MesinLab;
@@ -10,6 +11,7 @@ use App\Models\TiketPengujian;
 use App\Services\BarcodeGeneratorService;
 use App\Services\NotifikasiService;
 use App\Services\ResiPdfService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -217,5 +219,114 @@ class PengajuanUjiController extends Controller
             'tiket' => $tiket,
             'barcodeSvg' => $barcodeSvg,
         ]);
+    }
+
+    /**
+     * SPK-25: Tampilkan formulir edit pengajuan (khusus pemilik & status Menunggu Verifikasi).
+     */
+    public function edit(string $nomorTiket)
+    {
+        $tiket = TiketPengujian::with('mesinLab')
+            ->where('nomor_tiket', $nomorTiket)
+            ->firstOrFail();
+
+        $user = Auth::user();
+        abort_unless(
+            $tiket->canBeEditedOrCancelledBy($user),
+            403,
+            'Pengajuan hanya dapat diubah oleh pemilik tiket saat berstatus Menunggu Verifikasi.'
+        );
+
+        MesinLab::seedDefaultData();
+
+        $mesinList = MesinLab::orderBy('laboratorium')->orderBy('nama_mesin')->get();
+        $fakultasProdiMap = Fakultas::getFakultasProdiMap();
+
+        return view('pengajuan.edit', [
+            'tiket' => $tiket,
+            'mesinList' => $mesinList,
+            'fakultasProdiMap' => $fakultasProdiMap,
+            'user' => $user,
+        ]);
+    }
+
+    /**
+     * SPK-25: Simpan perubahan pengajuan saat status masih Menunggu Verifikasi.
+     */
+    public function update(UpdatePengajuanUjiRequest $request, string $nomorTiket)
+    {
+        $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)->firstOrFail();
+        $user = Auth::user();
+
+        abort_unless(
+            $tiket->canBeEditedOrCancelledBy($user),
+            403,
+            'Pengajuan hanya dapat diubah oleh pemilik tiket saat berstatus Menunggu Verifikasi.'
+        );
+
+        $mesin = MesinLab::findOrFail($request->input('mesin_lab_id'));
+
+        DB::transaction(function () use ($request, $tiket, $mesin) {
+            $jenisSampel = $request->input('jenis_sampel');
+
+            $tiket->update([
+                'nama_pemohon' => $request->input('nama_pemohon'),
+                'nim_nip' => $request->input('nim_nip'),
+                'fakultas' => $request->input('fakultas'),
+                'prodi' => $request->input('prodi'),
+                'mesin_lab_id' => $mesin->id,
+                'nama_sampel' => $request->input('nama_sampel'),
+                'deskripsi_sampel' => $request->input('deskripsi_sampel'),
+                'tujuan_pengujian' => $request->input('tujuan_pengujian'),
+                'jenis_sampel' => $jenisSampel,
+                'tautan_file_cloud' => $jenisSampel === 'digital' ? $request->input('tautan_file_cloud') : null,
+                'instrumen' => $mesin->nama_mesin,
+                'laboratorium' => $mesin->laboratorium,
+                'tanggal_uji' => $request->input('tanggal_uji'),
+            ]);
+        });
+
+        try {
+            $pdfContent = $this->resiPdfService->generate($tiket->fresh());
+            $fileName = "resi_{$tiket->nomor_tiket}.pdf";
+            $storagePath = "pengajuan_resi/{$fileName}";
+            Storage::disk('local')->put($storagePath, $pdfContent);
+            $tiket->update(['barcode_path' => $storagePath]);
+        } catch (\Throwable $e) {
+            // PDF dapat di-generate ulang on the fly bila ada kendala disk
+        }
+
+        return redirect()
+            ->route('pengajuan.show', $tiket->nomor_tiket)
+            ->with('status', "Perubahan pada pengajuan {$tiket->nomor_tiket} berhasil disimpan.");
+    }
+
+    /**
+     * SPK-25: Batalkan pengajuan uji saat status masih Menunggu Verifikasi.
+     */
+    public function cancel(Request $request, string $nomorTiket)
+    {
+        $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)->firstOrFail();
+        $user = Auth::user();
+
+        abort_unless(
+            $tiket->canBeEditedOrCancelledBy($user),
+            403,
+            'Pengajuan hanya dapat dibatalkan oleh pemilik tiket saat berstatus Menunggu Verifikasi.'
+        );
+
+        $request->validate([
+            'alasan_pembatalan' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($tiket) {
+            $tiket->update([
+                'status' => TiketPengujian::STATUS_DIBATALKAN,
+            ]);
+        });
+
+        return redirect()
+            ->route('pengajuan.show', $tiket->nomor_tiket)
+            ->with('status', "Pengajuan {$tiket->nomor_tiket} berhasil dibatalkan.");
     }
 }
