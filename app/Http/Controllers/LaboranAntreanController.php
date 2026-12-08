@@ -286,6 +286,75 @@ class LaboranAntreanController extends Controller
     }
 
     /**
+     * Menolak pengajuan sampel beserta alasan wajib isi (SPK-12).
+     *
+     * Catatan: Notifikasi penolakan ke pemohon dipicu otomatis oleh
+     * TiketPengujian::booted() saat status berubah menjadi Ditolak.
+     */
+    public function tolak(Request $request, string $nomorTiket)
+    {
+        $validated = $request->validate([
+            'alasan_penolakan' => ['required', 'string', 'max:1000'],
+        ], [
+            'alasan_penolakan.required' => 'Alasan penolakan wajib diisi.',
+            'alasan_penolakan.string' => 'Alasan penolakan harus berupa teks.',
+            'alasan_penolakan.max' => 'Alasan penolakan maksimal 1000 karakter.',
+        ]);
+
+        $alasan = trim($validated['alasan_penolakan']);
+        if ($alasan === '') {
+            throw ValidationException::withMessages([
+                'alasan_penolakan' => 'Alasan penolakan wajib diisi.',
+            ]);
+        }
+
+        $tiket = DB::transaction(function () use ($request, $nomorTiket, $alasan) {
+            $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (!in_array($tiket->status, [
+                TiketPengujian::STATUS_MENUNGGU,
+                TiketPengujian::STATUS_DALAM_ANTREAN,
+            ], true)) {
+                abort(422, 'Hanya tiket berstatus Menunggu Verifikasi atau Dalam Antrean yang dapat ditolak.');
+            }
+
+            $statusLama = $tiket->status;
+
+            $tiket->status = TiketPengujian::STATUS_DITOLAK;
+            $tiket->alasan_penolakan = $alasan;
+            $tiket->rejected_at = now();
+            $tiket->save();
+
+            $this->catatAudit(
+                $tiket,
+                $statusLama,
+                $tiket->status,
+                AuditTrail::AKSI_TOLAK_SAMPEL,
+                "Laboran menolak pengajuan sampel. Alasan: {$alasan}",
+                $request
+            );
+
+            return $tiket;
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'ok',
+                'nomor_tiket' => $tiket->nomor_tiket,
+                'ticket_status' => $tiket->status,
+                'alasan_penolakan' => $tiket->alasan_penolakan,
+                'rejected_at' => optional($tiket->rejected_at)->toIso8601String(),
+            ]);
+        }
+
+        return redirect()
+            ->route('laboran.antrean.index', $request->only(['status', 'q', 'tugas_saya']))
+            ->with('status', "Pengajuan tiket {$nomorTiket} berhasil ditolak.");
+    }
+
+    /**
      * Mencatat perubahan status antrean ke audit_trails.
      */
     private function catatAudit(
