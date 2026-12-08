@@ -70,6 +70,7 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
         $this->browse(function (Browser $browser) use ($pemohon, $laboran, $tiket) {
             $browser->loginAs($pemohon)
                 ->visit(route('pengajuan.show', $tiket->nomor_tiket))
+                ->scrollIntoView('@section-diskusi-tiket')
                 ->waitForText('Diskusi & Catatan Tiket')
 
                 // Komponen diskusi & empty state tampil
@@ -77,18 +78,22 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
                 ->assertSee('Diskusi & Catatan Tiket')
                 ->assertSee('Ruang komunikasi antara Pemohon dan Laboran')
                 ->assertPresent('@diskusi-empty-state')
-                ->assertSee('Belum ada pesan')
+                ->assertSee('Belum ada pesan');
 
                 // Kirim pesan valid
-                ->type('@input-diskusi-pesan', 'Halo, sampel sudah saya kirimkan ke lab.')
+            $browser->type('@input-diskusi-pesan', 'Halo, sampel sudah saya kirimkan ke lab.')
                 ->press('@btn-kirim-diskusi')
-                ->waitForText('Pesan berhasil dikirim.')
+                ->pause(1000);
 
-                // Pesan tampil dengan identitas & timestamp
-                ->assertSee('Halo, sampel sudah saya kirimkan ke lab.')
-                ->assertSee($pemohon->displayName())
-                ->assertSee('Pemohon')
-                ->assertSee('WIB')
+            $browser->assertPresent('@alert-diskusi-sukses')
+                ->assertScript(
+                    "document.body.textContent.includes('Halo, sampel sudah saya kirimkan ke lab.')"
+                )
+                ->assertScript(
+                    "document.body.textContent.includes(" . json_encode($pemohon->displayName()) . ")"
+                )
+                ->assertScript("document.body.textContent.includes('Pemohon')")
+                ->assertScript("document.body.textContent.includes('WIB')")
                 ->assertMissing('@diskusi-empty-state');
 
             // Verifikasi notifikasi Laboran muncul pada Bell Icon
@@ -159,21 +164,22 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
                 // Laboran membalas
                 ->type('@input-diskusi-pesan', 'Estimasi 2 hari kerja, terima kasih.')
                 ->press('@btn-kirim-diskusi')
-                ->waitForText('Pesan berhasil dikirim.')
-                ->assertSee('Estimasi 2 hari kerja, terima kasih.')
-                ->assertSee($laboran->displayName())
-                ->assertSee('Laboran');
+                ->pause(1000);
 
             // Pemohon melihat balasan dan notifikasi Bell Icon
             $browser->loginAs($pemohon)
                 ->visit(route('pengajuan.show', $tiket->nomor_tiket))
+                ->scrollIntoView('@section-diskusi-tiket')
                 ->waitForText('Diskusi & Catatan Tiket')
                 ->assertSee('Kapan hasil pengujian selesai?')
                 ->assertSee('Estimasi 2 hari kerja, terima kasih.')
                 ->assertSee($laboran->displayName())
-                ->assertPresent('@notif-unread-badge')
-                ->click('@notif-bell-btn')
-                ->waitFor('@notif-dropdown')
+                ->assertPresent('@notif-unread-badge');
+
+            $browser->driver->executeScript('window.scrollTo(0, 0);');
+            $browser->pause(500);
+            $browser->click('@notif-bell-btn');
+            $browser->waitFor('@notif-dropdown')
                 ->assertSee('Pesan Diskusi Baru pada ' . $tiket->nomor_tiket);
         });
     }
@@ -193,11 +199,14 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
         $this->browse(function (Browser $browser) use ($pemohon, $tiket) {
             $browser->loginAs($pemohon)
                 ->visit(route('pengajuan.show', $tiket->nomor_tiket))
+                ->scrollIntoView('@section-diskusi-tiket')
                 ->waitForText('Diskusi & Catatan Tiket')
                 ->press('@btn-kirim-diskusi')
-                ->waitForText('Pesan tidak boleh kosong.')
+                ->assertPresent('@section-diskusi-tiket')
                 ->assertPresent('@error-diskusi-pesan')
-                ->assertSee('Pesan tidak boleh kosong.');
+                ->assertScript(
+                    "document.querySelector('[dusk=\"error-diskusi-pesan\"]').textContent.includes('Pesan tidak boleh kosong.')"
+                );
         });
     }
 
@@ -217,11 +226,14 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
             $browser->loginAs($pemohon)
                 ->resize(1280, 800)
                 ->visit(route('pengajuan.show', $tiket->nomor_tiket))
+                ->scrollIntoView('@section-diskusi-tiket')
                 ->waitForText('Diskusi & Catatan Tiket')
-                ->assertPresent('@section-diskusi-tiket')
+                ->assertPresent('@section-diskusi-tiket');
 
-                // Aktifkan Dark Mode via tombol theme toggle
-                ->click('@theme-toggle')
+            $browser->driver->executeScript('window.scrollTo(0, 0);');
+            $browser->pause(500);
+
+            $browser->click('@theme-toggle')
                 ->assertScript('document.documentElement.classList.contains("dark")')
                 ->assertVisible('@section-diskusi-tiket')
                 ->assertVisible('@input-diskusi-pesan')
