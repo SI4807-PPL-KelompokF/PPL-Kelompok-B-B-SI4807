@@ -36,6 +36,7 @@ class User extends Authenticatable
         'password',
         'role',
         'nomor_induk',
+        'no_telepon',
         'fakultas_id',
         'prodi_id',
         'foto_identitas',
