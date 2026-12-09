@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditTrail;
+use App\Models\DokumenHasil;
 use App\Models\TiketPengujian;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -315,5 +316,103 @@ class Spk12PenolakanSampelTest extends TestCase
         $this->assertSame('Penolakan Pengajuan Sampel', $legacyLog->actionLabel());
         $this->assertSame(TiketPengujian::STATUS_DITOLAK, $legacyLog->resolvedStatusBaru());
         $this->assertSame([AuditTrail::AKSI_TOLAK_SAMPEL], AuditTrail::actionsForStatusBaru(TiketPengujian::STATUS_DITOLAK));
+    }
+
+    public function test_halaman_home_pemohon_menampilkan_alasan_penolakan_dan_mempertahankan_tombol_lhu_tanpa_style_inline(): void
+    {
+        $pemohon = $this->createUser(User::ROLE_PEMOHON, 'pemohon.home12@student.telkomuniversity.ac.id', 'Pemohon Home');
+        $alasan = 'Sampel cair mengalami kebocoran segel pada botol pengiriman.';
+
+        $tiketDitolak = $this->createTiket('TLY-SPK12-HOME-REJ', $pemohon, [
+            'status' => TiketPengujian::STATUS_DITOLAK,
+            'alasan_penolakan' => $alasan,
+            'rejected_at' => now()->subMinutes(15),
+        ]);
+
+        $tiketDitolakTanpaCatatan = $this->createTiket('TLY-SPK12-HOME-FALLBACK', $pemohon, [
+            'status' => TiketPengujian::STATUS_DITOLAK,
+            'alasan_penolakan' => null,
+            'rejected_at' => now()->subMinutes(30),
+        ]);
+
+        $tiketSelesai = $this->createTiket('TLY-SPK12-HOME-DONE', $pemohon, [
+            'status' => TiketPengujian::STATUS_SELESAI,
+            'completed_at' => now()->subHour(),
+        ]);
+
+        DokumenHasil::create([
+            'tiket_pengujian_id' => $tiketSelesai->id,
+            'uploaded_by' => $pemohon->id,
+            'nama_berkas_asli' => 'LHU-HOME-DONE.pdf',
+            'path_berkas' => 'private/dokumen_hasil/TLY-SPK12-HOME-DONE/v1.pdf.enc',
+            'ekstensi' => 'PDF',
+            'mime_type' => 'application/pdf',
+            'ukuran_bytes' => 2048,
+            'versi' => 1,
+            'enkripsi_algoritma' => DokumenHasil::ENKRIPSI_DEFAULT,
+            'sha256_checksum' => hash('sha256', 'LHU-HOME-DONE.pdf'),
+        ]);
+
+        $response = $this->actingAs($pemohon)->get(route('home'));
+
+        $response->assertOk()
+            ->assertDontSee('<style>', false)
+            ->assertDontSee('style="background-color:', false)
+            ->assertSee('dusk="pemohon-ticket-table"', false)
+            ->assertSee('dusk="metric-ditolak-count"', false)
+            ->assertSee('2 ditolak')
+            ->assertSee('dusk="alasan-penolakan-' . $tiketDitolak->nomor_tiket . '"', false)
+            ->assertSee($alasan)
+            ->assertSee('Alasan Penolakan')
+            ->assertSee('Pengajuan tidak memenuhi ketentuan SOP laboratorium.')
+            ->assertSee('dark:bg-red-950/30', false)
+            ->assertSee('dark:text-gray-200', false)
+            ->assertSee('dark:text-red-300', false)
+            ->assertSee('dusk="download-lhu-disabled-' . $tiketDitolak->nomor_tiket . '"', false)
+            ->assertSee('dusk="download-lhu-' . $tiketSelesai->nomor_tiket . '"', false)
+            ->assertDontSee('dusk="alasan-penolakan-' . $tiketSelesai->nomor_tiket . '"', false);
+    }
+
+    public function test_endpoint_penolakan_mendukung_respons_json_dan_validasi_422(): void
+    {
+        $this->travel(10)->seconds();
+
+        $laboran = $this->createUser(User::ROLE_LABORAN, 'laboran.json12@telkomuniversity.ac.id', 'Laboran JSON');
+        $pemohon = $this->createUser(User::ROLE_PEMOHON, 'pemohon.json12@student.telkomuniversity.ac.id', 'Pemohon JSON');
+
+        $tiket = $this->createTiket('TLY-SPK12-JSON-01', $pemohon, [
+            'status' => TiketPengujian::STATUS_MENUNGGU,
+        ]);
+
+        $this->actingAs($laboran)
+            ->postJson(route('laboran.antrean.tolak', $tiket->nomor_tiket), [
+                'alasan_penolakan' => '   ',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['alasan_penolakan']);
+
+        $alasan = 'Berkas metode uji tidak melampirkan parameter suhu.';
+
+        $this->actingAs($laboran)
+            ->postJson(route('laboran.antrean.tolak', $tiket->nomor_tiket), [
+                'alasan_penolakan' => $alasan,
+            ])
+            ->assertOk()
+            ->assertJson([
+                'status' => 'ok',
+                'nomor_tiket' => $tiket->nomor_tiket,
+                'ticket_status' => TiketPengujian::STATUS_DITOLAK,
+                'alasan_penolakan' => $alasan,
+            ]);
+
+        $tiket->refresh();
+        $this->assertSame(TiketPengujian::STATUS_DITOLAK, $tiket->status);
+        $this->assertNotNull($tiket->rejected_at);
+        $this->assertSame(1, $pemohon->fresh()->notifications()->count());
+        $this->assertDatabaseHas('audit_trails', [
+            'tiket_pengujian_id' => $tiket->id,
+            'aksi' => AuditTrail::AKSI_TOLAK_SAMPEL,
+            'status_baru' => TiketPengujian::STATUS_DITOLAK,
+        ]);
     }
 }
