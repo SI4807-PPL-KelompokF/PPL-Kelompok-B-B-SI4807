@@ -195,12 +195,15 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
             User::ROLE_PEMOHON
         );
         $tiket = self::getOrCreateTiket($pemohon);
+        DiskusiTiket::where('tiket_pengujian_id', $tiket->id)->delete();
 
         $this->browse(function (Browser $browser) use ($pemohon, $tiket) {
             $browser->loginAs($pemohon)
                 ->visit(route('pengajuan.show', $tiket->nomor_tiket))
                 ->scrollIntoView('@section-diskusi-tiket')
                 ->waitForText('Diskusi & Catatan Tiket')
+                ->scrollIntoView('@btn-kirim-diskusi')
+                ->pause(200)
                 ->press('@btn-kirim-diskusi')
                 ->assertPresent('@section-diskusi-tiket')
                 ->assertPresent('@error-diskusi-pesan')
@@ -245,7 +248,9 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
 
                 // Cek responsivitas mobile (375px) tidak overflow horizontal
                 ->resize(375, 812)
-                ->assertScript('document.documentElement.scrollWidth <= window.innerWidth + 1');
+                ->pause(200)
+                ->assertScript('document.documentElement.scrollWidth <= window.innerWidth + 1')
+                ->resize(1280, 800);
         });
     }
 
