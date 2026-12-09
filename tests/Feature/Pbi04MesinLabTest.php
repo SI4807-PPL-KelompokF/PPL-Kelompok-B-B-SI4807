@@ -142,4 +142,166 @@ class Pbi04MesinLabTest extends TestCase
 
         $this->assertDatabaseHas('mesin_lab', ['id' => $mesin->id]);
     }
+
+    // ==========================================
+    // COMMIT 1: VALIDASI KUOTA HARIAN
+    // ==========================================
+
+    private function payloadMesinValid(array $override = []): array
+    {
+        return array_merge([
+            'nama_mesin' => 'Mesin Uji Validasi Parameter',
+            'kategori_layanan' => 'Material & Kimia Terapan',
+            'laboratorium' => 'Lab Uji Validasi',
+            'status_mesin' => MesinLab::STATUS_AKTIF,
+            'kuota_harian' => 4,
+            'estimasi_sla_hari' => 3,
+        ], $override);
+    }
+
+    public static function nilaiKuotaTidakValid(): array
+    {
+        return [
+            'nol' => [0],
+            'negatif' => [-1],
+            'teks' => ['abc'],
+            'desimal' => ['2.5'],
+            'kosong' => [''],
+            'melebihi batas 500' => [501],
+        ];
+    }
+
+    /**
+     * SPK-5 (AC 1): kuota harian hanya menerima integer positif.
+     *
+     * @dataProvider nilaiKuotaTidakValid
+     */
+    public function test_kuota_harian_hanya_menerima_integer_positif_saat_tambah_mesin($nilai)
+    {
+        $admin = $this->createUserWithRole(
+            User::ROLE_ADMIN,
+            'admin.kuota@telkomuniversity.ac.id'
+        );
+
+        $this->actingAs($admin)
+            ->post(
+                route('admin.mesin.store'),
+                $this->payloadMesinValid(['kuota_harian' => $nilai])
+            )
+            ->assertSessionHasErrors('kuota_harian');
+
+        $this->assertDatabaseMissing('mesin_lab', [
+            'nama_mesin' => 'Mesin Uji Validasi Parameter',
+        ]);
+    }
+
+    // ==========================================
+    // COMMIT 2: VALIDASI SLA DAN UPDATE MESIN
+    // ==========================================
+
+    public static function nilaiSlaTidakValid(): array
+    {
+        return [
+            'nol' => [0],
+            'negatif' => [-1],
+            'teks' => ['abc'],
+            'desimal' => ['1.5'],
+            'kosong' => [''],
+            'melebihi batas 60' => [61],
+        ];
+    }
+
+    /**
+     * SPK-5 (AC 1): estimasi SLA hanya menerima integer positif.
+     *
+     * @dataProvider nilaiSlaTidakValid
+     */
+    public function test_estimasi_sla_hanya_menerima_integer_positif_saat_tambah_mesin($nilai)
+    {
+        $admin = $this->createUserWithRole(
+            User::ROLE_ADMIN,
+            'admin.sla@telkomuniversity.ac.id'
+        );
+
+        $this->actingAs($admin)
+            ->post(
+                route('admin.mesin.store'),
+                $this->payloadMesinValid(['estimasi_sla_hari' => $nilai])
+            )
+            ->assertSessionHasErrors('estimasi_sla_hari');
+
+        $this->assertDatabaseMissing('mesin_lab', [
+            'nama_mesin' => 'Mesin Uji Validasi Parameter',
+        ]);
+    }
+
+    /**
+     * SPK-5 (AC 1): nilai tidak valid juga ditolak saat ubah mesin
+     * dan data lama tidak berubah.
+     *
+     * @dataProvider nilaiKuotaTidakValid
+     */
+    public function test_kuota_tidak_valid_ditolak_saat_ubah_mesin_dan_data_lama_tidak_berubah($nilai)
+    {
+        $admin = $this->createUserWithRole(
+            User::ROLE_ADMIN,
+            'admin.ubah@telkomuniversity.ac.id'
+        );
+
+        $mesin = MesinLab::create($this->payloadMesinValid([
+            'nama_mesin' => 'Mesin Uji Ubah Parameter',
+            'kuota_harian' => 3,
+            'estimasi_sla_hari' => 2,
+        ]));
+
+        $this->actingAs($admin)
+            ->put(
+                route('admin.mesin.update', $mesin),
+                $this->payloadMesinValid([
+                    'nama_mesin' => 'Mesin Uji Ubah Parameter',
+                    'kuota_harian' => $nilai,
+                ])
+            )
+            ->assertSessionHasErrors('kuota_harian');
+
+        $this->assertEquals(3, $mesin->fresh()->kuota_harian);
+    }
+
+    // ==========================================
+    // SPK-5: SISA KUOTA DAN TIKET DITOLAK
+    // ==========================================
+
+    /**
+     * SPK-5: tiket berstatus Ditolak tidak mengurangi sisa kuota harian.
+     */
+    public function test_sisa_kuota_tidak_dikurangi_tiket_berstatus_ditolak()
+    {
+        $mesin = MesinLab::create($this->payloadMesinValid([
+            'nama_mesin' => 'Mesin Uji Sisa Kuota',
+            'kuota_harian' => 2,
+        ]));
+
+        $tanggal = now()->toDateString();
+
+        foreach ([
+            ['TLY-SISA-001', TiketPengujian::STATUS_MENUNGGU],
+            ['TLY-SISA-002', TiketPengujian::STATUS_DITOLAK],
+        ] as [$nomor, $status]) {
+            TiketPengujian::create([
+                'nomor_tiket' => $nomor,
+                'nama_pemohon' => 'Peneliti Uji',
+                'nim_nip' => '102022400111',
+                'fakultas' => 'Fakultas Rekayasa Industri (FRI)',
+                'mesin_lab_id' => $mesin->id,
+                'nama_sampel' => 'Sampel ' . $nomor,
+                'instrumen' => $mesin->nama_mesin,
+                'laboratorium' => $mesin->laboratorium,
+                'status' => $status,
+                'tanggal_uji' => $tanggal,
+            ]);
+        }
+
+        // 2 slot, 1 terpakai (Menunggu), 1 Ditolak tidak dihitung, sisa = 1
+        $this->assertEquals(1, $mesin->fresh()->sisaKuotaHarian($tanggal));
+    }
 }

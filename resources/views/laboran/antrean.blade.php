@@ -43,7 +43,9 @@
                     <span class="tu-tick"></span>
                     <p class="mt-5 text-xs sm:text-sm font-semibold text-gray-600">Antrean Aktif</p>
                     <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 tabular-nums">{{ $metrics['total'] }}</p>
-                    <p class="mt-2 text-xs text-gray-500">Menunggu aksi penerimaan/mesin</p>
+                    <p class="mt-2 text-xs text-gray-500">
+                        Tugas Saya (PIC): <strong class="font-semibold text-gray-900 tabular-nums" dusk="metric-tugas-saya">{{ $metrics['tugas_saya'] ?? 0 }}</strong>
+                    </p>
                 </div>
                 <div class="tu-metric tu-reveal px-4 sm:px-7 py-7 border-b lg:border-b-0 lg:border-r border-gray-200 [--c:#ED1E28] [--d:80ms]">
                     <span class="tu-tick"></span>
@@ -68,37 +70,87 @@
 
         <!-- Queue Table -->
         <section class="bg-white border border-gray-200" aria-labelledby="antrean-heading">
-            <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 border-b border-gray-200 px-5 sm:px-7 pt-5">
-                <div>
+            @php
+                $isTugasSaya = !empty($tugasSaya);
+                $baseTabParams = array_filter([
+                    'q' => $search !== '' ? $search : null,
+                    'tugas_saya' => $isTugasSaya ? 1 : null,
+                ], function ($value) {
+                    return $value !== null;
+                });
+                $toggleTugasSayaParams = array_filter([
+                    'status' => $statusFilter !== 'all' ? $statusFilter : null,
+                    'q' => $search !== '' ? $search : null,
+                    'tugas_saya' => $isTugasSaya ? null : 1,
+                ], function ($value) {
+                    return $value !== null;
+                });
+            @endphp
+
+            <div class="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4 border-b border-gray-200 px-5 sm:px-7 pt-5">
+                <div class="pb-1 xl:pb-3">
                     <h2 id="antrean-heading" class="text-base font-bold tracking-tight text-gray-950">Daftar Tiket Masuk &amp; Antrean Lab</h2>
                     <p class="text-xs text-gray-500 mt-0.5">Tahap 1: Terima sampel fisik / verifikasi digital &rarr; Tahap 2: Proses ke mesin uji.</p>
                 </div>
 
-                <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between lg:justify-end gap-4 lg:gap-6">
+                <div class="flex flex-col lg:flex-row lg:items-end lg:justify-end gap-3 lg:gap-5">
                     <div class="flex overflow-x-auto no-scrollbar" role="tablist" aria-label="Filter status antrean">
-                        <a href="{{ route('laboran.antrean.index', ['status' => 'all', 'q' => $search]) }}"
+                        <a href="{{ route('laboran.antrean.index', array_merge(['status' => 'all'], $baseTabParams)) }}"
                            role="tab" aria-selected="{{ $statusFilter === 'all' ? 'true' : 'false' }}" class="tu-tab">
                             Semua <span class="tu-mono text-xs text-gray-400">{{ $metrics['total'] }}</span>
                         </a>
-                        <a href="{{ route('laboran.antrean.index', ['status' => 'menunggu', 'q' => $search]) }}"
+                        <a href="{{ route('laboran.antrean.index', array_merge(['status' => 'menunggu'], $baseTabParams)) }}"
                            role="tab" aria-selected="{{ $statusFilter === 'menunggu' ? 'true' : 'false' }}" class="tu-tab">
                             Menunggu Verifikasi <span class="tu-mono text-xs text-gray-400">{{ $metrics['menunggu'] }}</span>
                         </a>
-                        <a href="{{ route('laboran.antrean.index', ['status' => 'antrean', 'q' => $search]) }}"
+                        <a href="{{ route('laboran.antrean.index', array_merge(['status' => 'antrean'], $baseTabParams)) }}"
                            role="tab" aria-selected="{{ $statusFilter === 'antrean' ? 'true' : 'false' }}" class="tu-tab">
                             Dalam Antrean <span class="tu-mono text-xs text-gray-400">{{ $metrics['antrean'] }}</span>
                         </a>
                     </div>
 
-                    <form method="GET" action="{{ route('laboran.antrean.index') }}" class="relative pb-3 sm:w-60">
-                        <input type="hidden" name="status" value="{{ $statusFilter }}">
-                        <svg class="pointer-events-none absolute left-3 top-[13px] h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/>
-                        </svg>
-                        <input type="search" name="q" value="{{ $search }}" class="tu-input !py-2 !pl-9 !text-sm" placeholder="Cari tiket, sampel, mesin" autocomplete="off">
-                    </form>
+                    <div class="flex flex-wrap items-center gap-2.5 pb-3">
+                        <a href="{{ route('laboran.antrean.index', $toggleTugasSayaParams) }}"
+                           dusk="filter-tugas-saya"
+                           role="button"
+                           aria-pressed="{{ $isTugasSaya ? 'true' : 'false' }}"
+                           class="{{ $isTugasSaya ? 'tu-btn tu-btn--sm' : 'tu-btn tu-btn--ghost tu-btn--sm' }} whitespace-nowrap">
+                            <span>Tugas Saya Saja</span>
+                            <span class="tu-mono text-xs opacity-80">({{ $metrics['tugas_saya'] ?? 0 }})</span>
+                        </a>
+
+                        <form method="GET" action="{{ route('laboran.antrean.index') }}" class="relative sm:w-56">
+                            <input type="hidden" name="status" value="{{ $statusFilter }}">
+                            @if ($isTugasSaya)
+                                <input type="hidden" name="tugas_saya" value="1">
+                            @endif
+                            <svg class="pointer-events-none absolute left-3 top-[11px] h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/>
+                            </svg>
+                            <input type="search" name="q" value="{{ $search }}" class="tu-input !py-2 !pl-9 !text-sm" placeholder="Cari tiket, sampel, mesin" autocomplete="off">
+                        </form>
+
+                        @if ($isTugasSaya || $search !== '' || $statusFilter !== 'all')
+                            <a href="{{ route('laboran.antrean.index') }}"
+                               dusk="reset-filter-antrean"
+                               class="tu-btn tu-btn--ghost tu-btn--sm whitespace-nowrap">
+                                <span>Reset</span>
+                            </a>
+                        @endif
+                    </div>
                 </div>
             </div>
+
+            @if ($isTugasSaya)
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-red-200 bg-red-50 px-5 sm:px-7 py-2.5 text-xs text-red-800" dusk="banner-tugas-saya">
+                    <p class="font-medium">
+                        Filter aktif: hanya menampilkan tiket yang ditugaskan kepada Anda (<strong class="font-bold">{{ Auth::user()->displayName() }}</strong>).
+                    </p>
+                    <a href="{{ route('laboran.antrean.index', $toggleTugasSayaParams) }}" class="font-semibold text-racing-red hover:underline">
+                        Tampilkan Semua Antrean
+                    </a>
+                </div>
+            @endif
 
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm" dusk="table-antrean">
@@ -108,6 +160,7 @@
                             <th scope="col" class="px-3 py-3 font-medium">Sampel &amp; Pemohon</th>
                             <th scope="col" class="px-3 py-3 font-medium">Instrumen &amp; Bentuk</th>
                             <th scope="col" class="px-3 py-3 font-medium">Status</th>
+                            <th scope="col" class="px-3 py-3 font-medium">PIC Laboran</th>
                             <th scope="col" class="px-5 sm:px-7 py-3 font-medium text-right">Tindakan</th>
                         </tr>
                     </thead>
@@ -159,6 +212,78 @@
                                         <span class="tu-chip lu-chip--flame">{{ $tiket->status }}</span>
                                     @endif
                                 </td>
+                                <td class="px-3 py-3.5 align-top">
+                                    @php
+                                        $assignedPic = $tiket->laboranInCharge;
+                                        $isAssignedToMe = $assignedPic && (int) $assignedPic->id === (int) Auth::id();
+                                    @endphp
+                                    <div class="space-y-2 min-w-[180px]">
+                                        <div>
+                                            @if ($assignedPic)
+                                                <span dusk="pic-badge-{{ $tiket->nomor_tiket }}"
+                                                      class="tu-chip {{ $isAssignedToMe ? 'tu-chip--mint' : 'tu-chip--cream' }}">
+                                                    {{ $assignedPic->displayName() }}{{ $isAssignedToMe ? ' (Saya)' : '' }}
+                                                </span>
+                                            @else
+                                                <span dusk="pic-badge-{{ $tiket->nomor_tiket }}" class="text-xs text-gray-500">
+                                                    Belum ditugaskan
+                                                </span>
+                                            @endif
+                                        </div>
+
+                                        <form method="POST"
+                                              action="{{ route('laboran.antrean.assign-pic', $tiket->nomor_tiket) }}"
+                                              dusk="form-assign-pic-{{ $tiket->nomor_tiket }}"
+                                              class="flex items-center gap-1.5">
+                                            @csrf
+                                            <input type="hidden" name="status" value="{{ $statusFilter }}">
+                                            @if ($search !== '')
+                                                <input type="hidden" name="q" value="{{ $search }}">
+                                            @endif
+                                            @if ($isTugasSaya)
+                                                <input type="hidden" name="tugas_saya" value="1">
+                                            @endif
+                                            <label for="pic-{{ $tiket->nomor_tiket }}" class="sr-only">
+                                                Pilih PIC Laboran untuk {{ $tiket->nomor_tiket }}
+                                            </label>
+                                            <select id="pic-{{ $tiket->nomor_tiket }}"
+                                                    name="laboran_in_charge"
+                                                    dusk="select-pic-{{ $tiket->nomor_tiket }}"
+                                                    onchange="this.form.submit()"
+                                                    class="tu-input !py-1.5 !px-2.5 !text-xs">
+                                                <option value="">-- Belum Ditugaskan --</option>
+                                                @foreach ($laboranList ?? collect() as $operator)
+                                                    <option value="{{ $operator->id }}" {{ (int) $tiket->laboran_in_charge === (int) $operator->id ? 'selected' : '' }}>
+                                                        {{ $operator->displayName() }}{{ (int) $operator->id === (int) Auth::id() ? ' (Saya)' : '' }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                            <noscript>
+                                                <button type="submit" class="tu-btn tu-btn--ghost tu-btn--sm !py-1 !px-2 !text-xs">Simpan</button>
+                                            </noscript>
+                                        </form>
+
+                                        @if (!$isAssignedToMe)
+                                            <form method="POST"
+                                                  action="{{ route('laboran.antrean.assign-pic', $tiket->nomor_tiket) }}"
+                                                  class="inline-block">
+                                                @csrf
+                                                <input type="hidden" name="status" value="{{ $statusFilter }}">
+                                                @if ($search !== '')
+                                                    <input type="hidden" name="q" value="{{ $search }}">
+                                                @endif
+                                                @if ($isTugasSaya)
+                                                    <input type="hidden" name="tugas_saya" value="1">
+                                                @endif
+                                                <button type="submit"
+                                                        dusk="btn-ambil-tugas-{{ $tiket->nomor_tiket }}"
+                                                        class="tu-btn tu-btn--ghost tu-btn--sm !py-1 !px-2.5 !text-xs">
+                                                    <span>Ambil Tugas</span>
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </td>
                                 <td class="px-5 sm:px-7 py-3.5 align-top text-right whitespace-nowrap">
                                     @if ($tiket->status === \App\Models\TiketPengujian::STATUS_MENUNGGU)
                                         @if ($tiket->jenis_sampel === 'digital')
@@ -191,8 +316,15 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-6 py-12 text-center text-sm text-gray-500">
-                                    Belum ada tiket dalam antrean.
+                                <td colspan="6" class="px-6 py-12 text-center text-sm text-gray-500">
+                                    @if ($isTugasSaya)
+                                        <p class="font-medium text-gray-700">Belum ada tiket aktif yang ditugaskan kepada Anda.</p>
+                                        <a href="{{ route('laboran.antrean.index', $toggleTugasSayaParams) }}" class="inline-block mt-2 text-xs font-semibold text-racing-red hover:underline">
+                                            Tampilkan Semua Antrean
+                                        </a>
+                                    @else
+                                        Belum ada tiket dalam antrean.
+                                    @endif
                                 </td>
                             </tr>
                         @endforelse

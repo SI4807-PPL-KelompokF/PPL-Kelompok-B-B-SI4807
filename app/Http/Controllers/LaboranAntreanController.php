@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditTrail;
 use App\Models\TiketPengujian;
+use App\Models\User;
 use App\Services\NotifikasiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class LaboranAntreanController extends Controller
 {
@@ -23,6 +25,7 @@ class LaboranAntreanController extends Controller
     {
         $statusFilter = $request->query('status', 'all');
         $search = trim((string) $request->query('q', ''));
+        $tugasSaya = $request->boolean('tugas_saya');
 
         $baseActive = TiketPengujian::whereIn('status', [
             TiketPengujian::STATUS_MENUNGGU,
@@ -34,9 +37,10 @@ class LaboranAntreanController extends Controller
             'menunggu' => TiketPengujian::where('status', TiketPengujian::STATUS_MENUNGGU)->count(),
             'antrean' => TiketPengujian::where('status', TiketPengujian::STATUS_DALAM_ANTREAN)->count(),
             'sedang_diuji' => TiketPengujian::where('status', TiketPengujian::STATUS_SEDANG_DIUJI)->count(),
+            'tugas_saya' => (clone $baseActive)->where('laboran_in_charge', Auth::id())->count(),
         ];
 
-        $query = TiketPengujian::with('mesinLab')
+        $query = TiketPengujian::with(['mesinLab', 'laboranInCharge'])
             ->whereIn('status', [
                 TiketPengujian::STATUS_MENUNGGU,
                 TiketPengujian::STATUS_DALAM_ANTREAN,
@@ -46,6 +50,10 @@ class LaboranAntreanController extends Controller
             $query->where('status', TiketPengujian::STATUS_MENUNGGU);
         } elseif ($statusFilter === 'antrean') {
             $query->where('status', TiketPengujian::STATUS_DALAM_ANTREAN);
+        }
+
+        if ($tugasSaya) {
+            $query->where('laboran_in_charge', Auth::id());
         }
 
         if ($search !== '') {
@@ -62,7 +70,94 @@ class LaboranAntreanController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        return view('laboran.antrean', compact('tiketList', 'metrics', 'statusFilter', 'search'));
+        $laboranList = User::where('role', User::ROLE_LABORAN)
+            ->orderBy('nama_lengkap')
+            ->orderBy('name')
+            ->get();
+
+        return view('laboran.antrean', compact(
+            'tiketList',
+            'metrics',
+            'statusFilter',
+            'search',
+            'tugasSaya',
+            'laboranList'
+        ));
+    }
+
+    /**
+     * Menugaskan atau memperbarui PIC Laboran pada tiket pengujian (SPK-11).
+     */
+    public function assignPic(Request $request, string $nomorTiket)
+    {
+        $validated = $request->validate([
+            'laboran_in_charge' => ['nullable', 'integer', 'exists:users,id'],
+            'laboran_id' => ['nullable', 'integer', 'exists:users,id'],
+        ]);
+
+        $hasExplicitInput = $request->exists('laboran_in_charge') || $request->exists('laboran_id');
+        $rawTargetId = $validated['laboran_in_charge'] ?? $validated['laboran_id'] ?? null;
+
+        if (!$hasExplicitInput) {
+            $targetPicId = Auth::id();
+        } else {
+            $targetPicId = $rawTargetId !== null ? (int) $rawTargetId : null;
+        }
+
+        $picUser = null;
+        if ($targetPicId !== null) {
+            $picUser = User::findOrFail($targetPicId);
+            if (!$picUser->isLaboran()) {
+                throw ValidationException::withMessages([
+                    'laboran_in_charge' => 'Pengguna yang ditugaskan sebagai PIC harus memiliki peran Laboran.',
+                ]);
+            }
+        }
+
+        $tiket = DB::transaction(function () use ($request, $nomorTiket, $targetPicId, $picUser) {
+            $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (in_array($tiket->status, [TiketPengujian::STATUS_SELESAI, TiketPengujian::STATUS_DITOLAK], true)) {
+                abort(422, 'Tiket yang sudah selesai atau ditolak tidak dapat diubah penugasan PIC-nya.');
+            }
+
+            $tiket->laboran_in_charge = $targetPicId;
+            $tiket->save();
+
+            $keterangan = $picUser
+                ? "Laboran menugaskan {$picUser->displayName()} sebagai PIC pengujian."
+                : 'Laboran mengosongkan penugasan PIC pengujian.';
+
+            $this->catatAudit(
+                $tiket,
+                $tiket->status,
+                $tiket->status,
+                'TUGASKAN_PIC',
+                $keterangan,
+                $request
+            );
+
+            return $tiket;
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'ok',
+                'nomor_tiket' => $tiket->nomor_tiket,
+                'laboran_in_charge' => $tiket->laboran_in_charge,
+                'pic_name' => $picUser ? $picUser->displayName() : null,
+            ]);
+        }
+
+        $message = $picUser
+            ? "PIC tiket {$nomorTiket} berhasil ditugaskan kepada {$picUser->displayName()}."
+            : "Penugasan PIC untuk tiket {$nomorTiket} berhasil dikosongkan.";
+
+        return redirect()
+            ->route('laboran.antrean.index', $request->only(['status', 'q', 'tugas_saya']))
+            ->with('status', $message);
     }
 
     /**

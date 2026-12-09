@@ -38,6 +38,7 @@ class TiketPengujian extends Model
     protected $fillable = [
         'nomor_tiket',
         'user_id',
+        'laboran_in_charge',
         'nama_pemohon',
         'nim_nip',
         'fakultas',
@@ -77,6 +78,14 @@ class TiketPengujian extends Model
     public function pemohon()
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * Relasi ke akun laboran penanggung jawab (PIC) tiket pengujian.
+     */
+    public function laboranInCharge()
+    {
+        return $this->belongsTo(User::class, 'laboran_in_charge');
     }
 
     /**
