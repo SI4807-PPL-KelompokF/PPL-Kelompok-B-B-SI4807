@@ -107,6 +107,9 @@ Route::prefix('laboran')->name('laboran.')->middleware(['auth', 'laboran'])->gro
     Route::post('/antrean/{nomorTiket}/proses-mesin', [LaboranAntreanController::class, 'prosesMesin'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('antrean.proses-mesin');
+    Route::post('/antrean/{nomorTiket}/tolak', [LaboranAntreanController::class, 'tolak'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('antrean.tolak');
     Route::match(['post', 'patch'], '/antrean/{nomorTiket}/assign-pic', [LaboranAntreanController::class, 'assignPic'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('antrean.assign-pic');
