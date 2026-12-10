@@ -174,6 +174,12 @@
                                     <p class="tu-mono text-[11px] text-gray-500 mt-0.5">
                                         {{ $tiket->tanggal_uji ? $tiket->tanggal_uji->format('d M Y') : '-' }}
                                     </p>
+                                    <a href="{{ route('pengajuan.show', $tiket->nomor_tiket) }}#diskusi-heading"
+                                       dusk="btn-diskusi-{{ $tiket->nomor_tiket }}"
+                                       class="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-400 hover:text-racing-red mt-1">
+                                        <span>Diskusi Tiket</span>
+                                        <span aria-hidden="true">&rarr;</span>
+                                    </a>
                                 </td>
                                 <td class="px-3 py-4 align-top">
                                     <p class="font-semibold text-gray-950">{{ $tiket->nama_sampel }}</p>

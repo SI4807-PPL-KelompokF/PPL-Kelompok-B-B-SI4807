@@ -149,6 +149,22 @@ class User extends Authenticatable
     }
 
     /**
+     * Pesan diskusi yang dikirim oleh pengguna (PBI-17).
+     */
+    public function diskusiTiket()
+    {
+        return $this->hasMany(DiskusiTiket::class, 'user_id');
+    }
+
+    /**
+     * Alias kompatibilitas relasi diskusiPengajuan -> diskusiTiket.
+     */
+    public function diskusiPengajuan()
+    {
+        return $this->diskusiTiket();
+    }
+
+    /**
      * Cek apakah profil akademik pemohon sudah tervalidasi.
      */
     public function isValidasiKtm(): bool
