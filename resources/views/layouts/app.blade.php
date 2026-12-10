@@ -164,11 +164,11 @@
                                 </a>
                             @endif
                         @else
-                            <div class="flex items-center gap-2.5 sm:gap-3">
+                            <div class="flex items-center gap-2 sm:gap-3">
                                 <span class="hidden lg:inline text-sm font-medium text-gray-700 max-w-[160px] truncate">
                                     {{ Auth::user()->displayName() }}
                                 </span>
-                                <span dusk="header-role-badge" class="tu-chip {{ Auth::user()->roleChipClass() }}">
+                                <span dusk="header-role-badge" class="hidden sm:inline-flex tu-chip {{ Auth::user()->roleChipClass() }}">
                                     {{ Auth::user()->roleLabel() }}
                                 </span>
                                 @if (Route::has('password.change.edit'))
@@ -176,7 +176,7 @@
                                        dusk="nav-change-password"
                                        title="Ubah Kata Sandi"
                                        aria-label="Ubah Kata Sandi"
-                                       class="inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors {{ request()->routeIs('password.change.*') ? 'border-racing-red bg-red-50 text-racing-red' : 'border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-950' }}">
+                                       class="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors {{ request()->routeIs('password.change.*') ? 'border-racing-red bg-red-50 text-racing-red' : 'border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-950' }}">
                                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
                                             <rect x="4" y="11" width="16" height="10" rx="2"/>
                                             <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke-linecap="round"/>
@@ -269,7 +269,7 @@
                                 @endif
                                 <a href="{{ route('logout') }}"
                                    onclick="event.preventDefault(); document.getElementById('logout-form').submit();"
-                                   class="tu-btn tu-btn--sm tu-btn--ghost">
+                                   class="hidden sm:inline-flex tu-btn tu-btn--sm tu-btn--ghost">
                                     {{ __('Logout') }}
                                 </a>
                                 <form id="logout-form" action="{{ route('logout') }}" method="POST" class="hidden">
@@ -400,6 +400,14 @@
                                 <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
                             </a>
                         @endif
+                        <a href="{{ route('logout') }}"
+                           dusk="mobile-nav-logout"
+                           data-mobile-link
+                           onclick="event.preventDefault(); document.getElementById('logout-form').submit();"
+                           class="py-2.5 flex items-center justify-between font-semibold text-racing-red transition-colors hover:text-tiger-flame">
+                            <span>{{ __('Logout') }}</span>
+                            <span class="text-xs text-racing-red" aria-hidden="true">&rarr;</span>
+                        </a>
                     @endguest
                 </div>
             </nav>

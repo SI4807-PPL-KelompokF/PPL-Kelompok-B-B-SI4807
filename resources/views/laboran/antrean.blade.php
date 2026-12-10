@@ -174,6 +174,12 @@
                                     <p class="tu-mono text-[11px] text-gray-500 mt-0.5">
                                         {{ $tiket->tanggal_uji ? $tiket->tanggal_uji->format('d M Y') : '-' }}
                                     </p>
+                                    <a href="{{ route('pengajuan.show', $tiket->nomor_tiket) }}#diskusi-heading"
+                                       dusk="btn-diskusi-{{ $tiket->nomor_tiket }}"
+                                       class="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-400 hover:text-racing-red mt-1">
+                                        <span>Diskusi Tiket</span>
+                                        <span aria-hidden="true">&rarr;</span>
+                                    </a>
                                 </td>
                                 <td class="px-3 py-4 align-top">
                                     <p class="font-semibold text-gray-950">{{ $tiket->nama_sampel }}</p>
@@ -280,29 +286,61 @@
                                 </td>
                                 <td class="px-5 sm:px-7 py-3.5 align-top text-right whitespace-nowrap">
                                     @if ($tiket->status === \App\Models\TiketPengujian::STATUS_MENUNGGU)
-                                        @if ($tiket->jenis_sampel === 'digital')
-                                            <form method="POST" action="{{ route('laboran.antrean.verifikasi-digital', $tiket->nomor_tiket) }}" class="inline">
-                                                @csrf
-                                                <button type="submit" dusk="btn-verifikasi-digital-{{ $tiket->nomor_tiket }}" class="tu-btn tu-btn--sm">
-                                                    <span>Verifikasi Berkas Digital</span>
-                                                </button>
-                                            </form>
-                                        @else
-                                            <form method="POST" action="{{ route('laboran.antrean.terima-fisik', $tiket->nomor_tiket) }}" class="inline">
-                                                @csrf
-                                                <button type="submit" dusk="btn-terima-fisik-{{ $tiket->nomor_tiket }}" class="tu-btn tu-btn--sm">
-                                                    <span>Terima Sampel</span>
-                                                </button>
-                                            </form>
-                                        @endif
-                                    @elseif ($tiket->status === \App\Models\TiketPengujian::STATUS_DALAM_ANTREAN)
-                                        <form method="POST" action="{{ route('laboran.antrean.proses-mesin', $tiket->nomor_tiket) }}" class="inline">
-                                            @csrf
-                                            <button type="submit" dusk="btn-proses-mesin-{{ $tiket->nomor_tiket }}" class="tu-btn tu-btn--sm">
-                                                <span>Proses Mesin</span>
-                                                <span class="arr" aria-hidden="true">&rarr;</span>
+                                        <div class="inline-flex flex-wrap items-center justify-end gap-2">
+                                            @if ($tiket->jenis_sampel === 'digital')
+                                                <form method="POST" action="{{ route('laboran.antrean.verifikasi-digital', $tiket->nomor_tiket) }}" class="inline">
+                                                    @csrf
+                                                    <button type="submit" dusk="btn-verifikasi-digital-{{ $tiket->nomor_tiket }}" class="tu-btn tu-btn--sm">
+                                                        <span>Verifikasi Berkas Digital</span>
+                                                    </button>
+                                                </form>
+                                            @else
+                                                <form method="POST" action="{{ route('laboran.antrean.terima-fisik', $tiket->nomor_tiket) }}" class="inline">
+                                                    @csrf
+                                                    <button type="submit" dusk="btn-terima-fisik-{{ $tiket->nomor_tiket }}" class="tu-btn tu-btn--sm">
+                                                        <span>Terima Sampel</span>
+                                                    </button>
+                                                </form>
+                                            @endif
+                                            <button type="button"
+                                                    dusk="btn-tolak-{{ $tiket->nomor_tiket }}"
+                                                    data-reject-trigger
+                                                    data-action="{{ route('laboran.antrean.tolak', $tiket->nomor_tiket) }}"
+                                                    data-ticket="{{ $tiket->nomor_tiket }}"
+                                                    data-sample="{{ $tiket->nama_sampel }}"
+                                                    data-applicant="{{ $tiket->nama_pemohon }}"
+                                                    data-instrument="{{ $tiket->instrumen }}"
+                                                    class="tu-btn tu-btn--sm tu-btn--ghost !py-1.5 !px-3 text-xs text-racing-red dark:text-red-400 hover:border-racing-red hover:text-white">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                                </svg>
+                                                <span>Tolak</span>
                                             </button>
-                                        </form>
+                                        </div>
+                                    @elseif ($tiket->status === \App\Models\TiketPengujian::STATUS_DALAM_ANTREAN)
+                                        <div class="inline-flex flex-wrap items-center justify-end gap-2">
+                                            <form method="POST" action="{{ route('laboran.antrean.proses-mesin', $tiket->nomor_tiket) }}" class="inline">
+                                                @csrf
+                                                <button type="submit" dusk="btn-proses-mesin-{{ $tiket->nomor_tiket }}" class="tu-btn tu-btn--sm">
+                                                    <span>Proses Mesin</span>
+                                                    <span class="arr" aria-hidden="true">&rarr;</span>
+                                                </button>
+                                            </form>
+                                            <button type="button"
+                                                    dusk="btn-tolak-{{ $tiket->nomor_tiket }}"
+                                                    data-reject-trigger
+                                                    data-action="{{ route('laboran.antrean.tolak', $tiket->nomor_tiket) }}"
+                                                    data-ticket="{{ $tiket->nomor_tiket }}"
+                                                    data-sample="{{ $tiket->nama_sampel }}"
+                                                    data-applicant="{{ $tiket->nama_pemohon }}"
+                                                    data-instrument="{{ $tiket->instrumen }}"
+                                                    class="tu-btn tu-btn--sm tu-btn--ghost !py-1.5 !px-3 text-xs text-racing-red dark:text-red-400 hover:border-racing-red hover:text-white">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                                </svg>
+                                                <span>Tolak</span>
+                                            </button>
+                                        </div>
                                     @else
                                         <span class="text-xs text-gray-500">Tidak ada tindakan</span>
                                     @endif
@@ -328,4 +366,219 @@
         </section>
     </div>
 </div>
+
+{{-- Modal Dialog — Penolakan Pengajuan Sampel (SPK-12) --}}
+<div id="modal-tolak-sampel"
+     dusk="modal-tolak-sampel"
+     class="fixed inset-0 z-50 hidden bg-black/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="modal-tolak-title">
+    <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg max-w-lg w-full overflow-hidden shadow-2xl"
+         data-reject-dialog>
+        <div class="flex items-start justify-between gap-4 px-6 py-4 border-b border-gray-200 dark:border-gray-800">
+            <div>
+                <h3 id="modal-tolak-title" class="text-base font-bold text-gray-950 dark:text-white">
+                    Tolak Pengajuan Sampel
+                </h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    Status tiket berubah menjadi Ditolak dan pemohon menerima notifikasi beserta alasannya.
+                </p>
+            </div>
+            <button type="button"
+                    dusk="btn-tutup-modal-tolak"
+                    data-reject-close
+                    class="tu-icon-btn !w-8 !h-8 shrink-0"
+                    aria-label="Tutup modal penolakan">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+
+        <form id="form-tolak-sampel" dusk="form-tolak-sampel" method="POST" action="">
+            @csrf
+            <input type="hidden" name="status" value="{{ $statusFilter }}">
+            @if ($search !== '')
+                <input type="hidden" name="q" value="{{ $search }}">
+            @endif
+            @if ($isTugasSaya)
+                <input type="hidden" name="tugas_saya" value="1">
+            @endif
+            <input type="hidden" id="rejected-ticket-ref" name="_rejected_ticket" value="{{ old('_rejected_ticket') }}">
+
+            <div class="p-6 space-y-4">
+                <div class="rounded-[3px] border border-red-200 dark:border-red-900/60 bg-red-50/60 dark:bg-red-950/30 px-3.5 py-2.5">
+                    <p class="tu-eyebrow !text-[10px] text-racing-red dark:text-red-400">Tiket yang Akan Ditolak</p>
+                    <p id="modal-tolak-tiket-info" class="text-sm font-bold text-gray-950 dark:text-white mt-0.5">
+                        Nomor Tiket &middot; Nama Sampel
+                    </p>
+                    <p id="modal-tolak-pemohon-info" class="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
+                        Pemohon &middot; Instrumen
+                    </p>
+                </div>
+
+                <div>
+                    <p class="tu-label mb-1.5">Alasan Cepat (Opsional)</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button"
+                                data-reject-preset="Wadah sampel rusak atau bocor saat diterima di meja laboratorium."
+                                class="rounded border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/60 px-2.5 py-1 text-[11px] font-medium text-gray-700 dark:text-gray-200 hover:border-racing-red hover:text-racing-red transition-colors">
+                            Sampel rusak / bocor
+                        </button>
+                        <button type="button"
+                                data-reject-preset="Tautan berkas sampel digital tidak dapat diakses atau masih terkunci privat."
+                                class="rounded border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/60 px-2.5 py-1 text-[11px] font-medium text-gray-700 dark:text-gray-200 hover:border-racing-red hover:text-racing-red transition-colors">
+                            Tautan cloud terkunci
+                        </button>
+                        <button type="button"
+                                data-reject-preset="Jenis atau volume sampel tidak sesuai dengan SOP instrumen laboratorium."
+                                class="rounded border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/60 px-2.5 py-1 text-[11px] font-medium text-gray-700 dark:text-gray-200 hover:border-racing-red hover:text-racing-red transition-colors">
+                            Tidak sesuai SOP
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="alasan_penolakan" class="tu-label">
+                        Alasan Penolakan <span class="text-racing-red">*</span>
+                    </label>
+                    <textarea id="alasan_penolakan"
+                              name="alasan_penolakan"
+                              rows="4"
+                              maxlength="1000"
+                              required
+                              dusk="input-alasan-penolakan"
+                              placeholder="Tuliskan alasan penolakan secara spesifik agar pemohon dapat memahami kekurangan dan mengajukan ulang..."
+                              class="tu-input @error('alasan_penolakan') is-invalid @enderror">{{ old('alasan_penolakan') }}</textarea>
+                    <div class="mt-1.5 flex items-start justify-between gap-3">
+                        <div class="text-xs">
+                            @error('alasan_penolakan')
+                                <p class="font-medium text-red-600 dark:text-red-400" role="alert">{{ $message }}</p>
+                            @else
+                                <p class="text-[11px] text-gray-500 dark:text-gray-400">
+                                    Alasan ini akan tampil pada halaman pelacakan tiket pemohon dan catatan Audit Trail.
+                                </p>
+                            @enderror
+                        </div>
+                        <span id="alasan-char-count" class="tu-mono shrink-0 text-[11px] text-gray-400 dark:text-gray-500">0/1000</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-gray-50 dark:bg-gray-950/60 border-t border-gray-200 dark:border-gray-800 flex justify-end gap-2.5">
+                <button type="button"
+                        dusk="btn-batal-tolak"
+                        data-reject-close
+                        class="tu-btn tu-btn--ghost tu-btn--sm">
+                    Batal
+                </button>
+                <button type="submit" dusk="btn-konfirmasi-tolak" class="tu-btn tu-btn--sm">
+                    Konfirmasi Penolakan
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var modal = document.getElementById('modal-tolak-sampel');
+        var form = document.getElementById('form-tolak-sampel');
+        var tiketInfo = document.getElementById('modal-tolak-tiket-info');
+        var pemohonInfo = document.getElementById('modal-tolak-pemohon-info');
+        var ticketRef = document.getElementById('rejected-ticket-ref');
+        var textarea = document.getElementById('alasan_penolakan');
+        var charCount = document.getElementById('alasan-char-count');
+        var lastTrigger = null;
+
+        if (!modal || !form || !textarea) {
+            return;
+        }
+
+        function syncCharCount() {
+            if (charCount) {
+                charCount.textContent = textarea.value.length + '/1000';
+            }
+        }
+
+        function openRejectModal(trigger, preserveInput) {
+            lastTrigger = trigger;
+            form.action = trigger.getAttribute('data-action') || '';
+            ticketRef.value = trigger.getAttribute('data-ticket') || '';
+            tiketInfo.textContent = (trigger.getAttribute('data-ticket') || '-') + ' · ' + (trigger.getAttribute('data-sample') || '-');
+            pemohonInfo.textContent = (trigger.getAttribute('data-applicant') || '-') + ' · ' + (trigger.getAttribute('data-instrument') || '-');
+
+            if (!preserveInput) {
+                textarea.value = '';
+            }
+            textarea.setCustomValidity('');
+            syncCharCount();
+
+            modal.classList.remove('hidden');
+            setTimeout(function () {
+                textarea.focus();
+            }, 40);
+        }
+
+        function closeRejectModal() {
+            modal.classList.add('hidden');
+            if (lastTrigger && typeof lastTrigger.focus === 'function') {
+                lastTrigger.focus();
+            }
+        }
+
+        document.querySelectorAll('[data-reject-trigger]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                openRejectModal(button, false);
+            });
+        });
+
+        document.querySelectorAll('[data-reject-close]').forEach(function (button) {
+            button.addEventListener('click', closeRejectModal);
+        });
+
+        document.querySelectorAll('[data-reject-preset]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                textarea.value = button.getAttribute('data-reject-preset') || '';
+                textarea.setCustomValidity('');
+                syncCharCount();
+                textarea.focus();
+            });
+        });
+
+        modal.addEventListener('click', function (event) {
+            if (event.target === modal) {
+                closeRejectModal();
+            }
+        });
+
+        textarea.addEventListener('input', function () {
+            textarea.setCustomValidity('');
+            syncCharCount();
+        });
+
+        form.addEventListener('submit', function (event) {
+            if (textarea.value.trim() === '') {
+                event.preventDefault();
+                textarea.setCustomValidity('Alasan penolakan wajib diisi.');
+                textarea.reportValidity();
+                textarea.focus();
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
+                closeRejectModal();
+            }
+        });
+
+        @if ($errors->has('alasan_penolakan') && old('_rejected_ticket'))
+            var failedTrigger = document.querySelector('[data-reject-trigger][data-ticket="{{ addslashes(old('_rejected_ticket')) }}"]');
+            if (failedTrigger) {
+                openRejectModal(failedTrigger, true);
+            }
+        @endif
+    })();
+</script>
 @endsection
