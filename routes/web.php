@@ -148,6 +148,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     // PBI-15: Rekam Jejak Audit Trail Sistem
     Route::get('/audit-trail', [AdminAuditTrailController::class, 'index'])->name('audit-trail.index');
 
+    // SPK-30: alias sesuai tiket, mengarah ke halaman audit trail yang sudah ada
+    Route::redirect('/audit-log', '/admin/audit-trail')->name('audit-log.redirect');
+
     // Manajemen Pengguna Civitas Akademika
     Route::get('/pengguna', [AdminUserController::class, 'index'])->name('users.index');
     Route::post('/pengguna', [AdminUserController::class, 'store'])->name('users.store');
