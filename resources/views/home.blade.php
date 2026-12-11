@@ -5,6 +5,7 @@
     $currentUser = Auth::user();
     $isKtmValidated = $currentUser && $currentUser->isValidasiKtm();
     $isKtmRejected = $currentUser && $currentUser->isKtmDitolak();
+    $ditolakCount = isset($tiketSaya) ? $tiketSaya->where('status', \App\Models\TiketPengujian::STATUS_DITOLAK)->count() : 0;
 @endphp
 <div class="relative overflow-hidden">
     <x-bg-pattern uid="home-pat" />
@@ -95,7 +96,12 @@
                     <span class="tu-tick"></span>
                     <p class="tu-eyebrow mt-5 text-gray-500">Total Pengajuan</p>
                     <p class="mt-2 text-5xl font-extrabold tracking-tight text-gray-950 tabular-nums"><span data-count="{{ $metrics['total'] ?? 0 }}">{{ $metrics['total'] ?? 0 }}</span></p>
-                    <p class="mt-2 text-xs text-gray-500">Seluruh riwayat sampel</p>
+                    <p class="mt-2 text-xs text-gray-500">
+                        Seluruh riwayat sampel
+                        @if ($ditolakCount > 0)
+                            &middot; <span class="font-semibold text-racing-red dark:text-red-400" dusk="metric-ditolak-count">{{ $ditolakCount }} ditolak</span>
+                        @endif
+                    </p>
                 </div>
                 <div class="tu-metric tu-reveal px-5 sm:px-7 py-8 border-b lg:border-b-0 lg:border-r border-gray-200 [--c:#F7D488] [--d:80ms]">
                     <span class="tu-tick"></span>
@@ -137,7 +143,7 @@
                         </thead>
                         <tbody class="divide-y divide-gray-100">
                             @foreach ($tiketSaya as $tiket)
-                                <tr class="lu-row no-anim">
+                                <tr class="lu-row no-anim" dusk="row-tiket-{{ $tiket->nomor_tiket }}">
                                     <td class="px-5 sm:px-7 py-4 align-top whitespace-nowrap">
                                         <a href="{{ route('pengajuan.show', $tiket->nomor_tiket) }}" dusk="link-linimasa-{{ $tiket->nomor_tiket }}" class="tu-mono text-sm font-bold text-racing-red hover:underline block">
                                             {{ $tiket->nomor_tiket }}
@@ -151,17 +157,38 @@
                                         <p class="font-semibold text-gray-950">{{ $tiket->instrumen }}</p>
                                         <p class="mt-0.5 text-xs text-gray-500">{{ $tiket->nama_sampel }} &middot; {{ $tiket->laboratorium }}</p>
                                     </td>
-                                    <td class="px-3 py-4 align-top whitespace-nowrap">
+                                    <td class="px-3 py-4 align-top">
                                         @if ($tiket->status === 'Selesai')
-                                            <span class="tu-chip tu-chip--mint">Selesai</span>
+                                            <span class="tu-chip tu-chip--mint whitespace-nowrap">Selesai</span>
                                         @elseif ($tiket->status === 'Sedang Diuji')
-                                            <span class="tu-chip lu-chip--flame">Sedang Diuji</span>
+                                            <span class="tu-chip lu-chip--flame whitespace-nowrap">Sedang Diuji</span>
                                         @elseif ($tiket->status === 'Dalam Antrean')
-                                            <span class="tu-chip tu-chip--jasmine">Dalam Antrean</span>
+                                            <span class="tu-chip tu-chip--jasmine whitespace-nowrap">Dalam Antrean</span>
                                         @elseif ($tiket->status === 'Ditolak')
-                                            <span class="tu-chip bg-red-100 text-red-800 border-red-200">Ditolak</span>
+                                            <span class="tu-chip whitespace-nowrap bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300 border-red-200 dark:border-red-800/60">Ditolak</span>
+                                            <div dusk="alasan-penolakan-{{ $tiket->nomor_tiket }}"
+                                                 class="mt-2.5 max-w-sm rounded-[3px] border border-red-200 dark:border-red-900/60 bg-red-50/60 dark:bg-red-950/30 px-3 py-2">
+                                                <div class="flex items-start gap-2">
+                                                    <svg class="w-3.5 h-3.5 text-racing-red dark:text-red-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                                                    </svg>
+                                                    <div class="min-w-0 flex-1 space-y-1">
+                                                        <p class="tu-eyebrow !text-[10px] text-racing-red dark:text-red-400">
+                                                            Alasan Penolakan
+                                                        </p>
+                                                        <p class="text-xs leading-relaxed text-red-950 dark:text-gray-200 break-words">
+                                                            {{ $tiket->alasan_penolakan ?: 'Pengajuan tidak memenuhi ketentuan SOP laboratorium.' }}
+                                                        </p>
+                                                        @if ($tiket->rejected_at)
+                                                            <p class="tu-mono text-[11px] text-red-700 dark:text-red-300">
+                                                                Ditolak {{ $tiket->rejected_at->format('d M Y, H:i') }} WIB
+                                                            </p>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            </div>
                                         @else
-                                            <span class="tu-chip tu-chip--cream">Menunggu Verifikasi</span>
+                                            <span class="tu-chip tu-chip--cream whitespace-nowrap">Menunggu Verifikasi</span>
                                         @endif
                                     </td>
                                     <td class="px-5 sm:px-7 py-3 align-top text-right whitespace-nowrap">

@@ -115,6 +115,24 @@ class TiketPengujian extends Model
     }
 
     /**
+     * Pesan diskusi & catatan tiket (PBI-17).
+     */
+    public function diskusiTiket()
+    {
+        return $this->hasMany(DiskusiTiket::class, 'tiket_pengujian_id')
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc');
+    }
+
+    /**
+     * Alias kompatibilitas relasi diskusiPengajuan -> diskusiTiket.
+     */
+    public function diskusiPengajuan()
+    {
+        return $this->diskusiTiket();
+    }
+
+    /**
      * Sesuai prasyarat UC-13, unggah/revisi hanya diizinkan saat tiket berstatus
      * "Sedang Diuji" (unggah perdana) atau "Selesai" (mode revisi).
      */

@@ -12,6 +12,7 @@ use App\Http\Controllers\LaboranHasilUjiController;
 use App\Http\Controllers\LaboranSopController;
 use App\Http\Controllers\LaboranSuspendController;
 use App\Http\Controllers\LaboranValidasiKtmController;
+use App\Http\Controllers\DiskusiTiketController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PengajuanUjiController;
@@ -94,6 +95,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/pengajuan/{nomorTiket}/unduh-lhu', [HomeController::class, 'downloadHasil'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('pemohon.pengujian.download');
+
+    // PBI-17 (SPK-17): Diskusi & Catatan Tiket Pengajuan
+    Route::post('/pengajuan/{nomorTiket}/diskusi', [DiskusiTiketController::class, 'store'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('pengajuan.diskusi.store');
 });
 
 // =========================================================================
@@ -111,6 +117,9 @@ Route::prefix('laboran')->name('laboran.')->middleware(['auth', 'laboran'])->gro
     Route::post('/antrean/{nomorTiket}/proses-mesin', [LaboranAntreanController::class, 'prosesMesin'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('antrean.proses-mesin');
+    Route::post('/antrean/{nomorTiket}/tolak', [LaboranAntreanController::class, 'tolak'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('antrean.tolak');
     Route::match(['post', 'patch'], '/antrean/{nomorTiket}/assign-pic', [LaboranAntreanController::class, 'assignPic'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('antrean.assign-pic');

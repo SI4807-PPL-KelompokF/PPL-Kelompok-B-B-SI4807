@@ -18,6 +18,7 @@ class AuditTrail extends Model
     public const AKSI_PROSES_MESIN = 'PROSES_MESIN';
     public const AKSI_UNGGAH = 'UNGGAH_HASIL_UJI';
     public const AKSI_REVISI = 'REVISI_HASIL_UJI';
+    public const AKSI_TOLAK_SAMPEL = 'TOLAK_SAMPEL';
 
     public const LHU_ACTIONS = [
         self::AKSI_UNGGAH,
@@ -72,6 +73,7 @@ class AuditTrail extends Model
             self::AKSI_PROSES_MESIN => 'Proses Pengujian Mesin',
             self::AKSI_UNGGAH => 'Unggah Hasil Uji (LHU)',
             self::AKSI_REVISI => 'Revisi Hasil Uji (LHU)',
+            self::AKSI_TOLAK_SAMPEL => 'Penolakan Pengajuan Sampel',
         ];
 
         return $labels[$this->aksi] ?? ucwords(strtolower(str_replace('_', ' ', (string) $this->aksi)));
@@ -116,6 +118,7 @@ class AuditTrail extends Model
             self::AKSI_PROSES_MESIN => TiketPengujian::STATUS_DALAM_ANTREAN,
             self::AKSI_UNGGAH => TiketPengujian::STATUS_SEDANG_DIUJI,
             self::AKSI_REVISI => TiketPengujian::STATUS_SELESAI,
+            self::AKSI_TOLAK_SAMPEL => TiketPengujian::STATUS_MENUNGGU,
         ];
 
         return $fallbackMap[$this->aksi] ?? null;
@@ -152,6 +155,7 @@ class AuditTrail extends Model
             self::AKSI_PROSES_MESIN => TiketPengujian::STATUS_SEDANG_DIUJI,
             self::AKSI_UNGGAH => TiketPengujian::STATUS_SELESAI,
             self::AKSI_REVISI => TiketPengujian::STATUS_SELESAI,
+            self::AKSI_TOLAK_SAMPEL => TiketPengujian::STATUS_DITOLAK,
         ];
 
         return $fallbackMap[$this->aksi] ?? ($this->tiketPengujian ? $this->tiketPengujian->status : '-');
@@ -167,6 +171,7 @@ class AuditTrail extends Model
             TiketPengujian::STATUS_DALAM_ANTREAN => [self::AKSI_TERIMA_FISIK, self::AKSI_VERIFIKASI_DIGITAL],
             TiketPengujian::STATUS_SEDANG_DIUJI => [self::AKSI_PROSES_MESIN],
             TiketPengujian::STATUS_SELESAI => [self::AKSI_UNGGAH, self::AKSI_REVISI],
+            TiketPengujian::STATUS_DITOLAK => [self::AKSI_TOLAK_SAMPEL],
             TiketPengujian::STATUS_DIBATALKAN => [self::AKSI_BATAL_PENGAJUAN],
         ];
 
