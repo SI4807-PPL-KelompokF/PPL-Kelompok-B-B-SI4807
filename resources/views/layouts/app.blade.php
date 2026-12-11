@@ -165,12 +165,26 @@
                             @endif
                         @else
                             <div class="flex items-center gap-2 sm:gap-3">
-                                <span class="hidden lg:inline text-sm font-medium text-gray-700 max-w-[160px] truncate">
-                                    {{ Auth::user()->displayName() }}
-                                </span>
-                                <span dusk="header-role-badge" class="hidden sm:inline-flex tu-chip {{ Auth::user()->roleChipClass() }}">
-                                    {{ Auth::user()->roleLabel() }}
-                                </span>
+                                @if (Route::has('profil.show'))
+                                    <a href="{{ route('profil.show') }}"
+                                       dusk="nav-user-profile"
+                                       title="Profil Saya"
+                                       class="hidden sm:inline-flex items-center gap-2 rounded-lg px-2 py-1 border transition-colors {{ request()->routeIs('profil.*') ? 'border-racing-red bg-red-50/70 dark:bg-red-950/30 dark:border-red-800/60' : 'border-transparent hover:bg-gray-100 hover:border-gray-200 dark:hover:bg-gray-800/70 dark:hover:border-gray-700' }}">
+                                        <span class="hidden lg:inline text-sm font-medium text-gray-700 dark:text-gray-200 max-w-[160px] truncate">
+                                            {{ Auth::user()->displayName() }}
+                                        </span>
+                                        <span dusk="header-role-badge" class="inline-flex tu-chip {{ Auth::user()->roleChipClass() }}">
+                                            {{ Auth::user()->roleLabel() }}
+                                        </span>
+                                    </a>
+                                @else
+                                    <span class="hidden lg:inline text-sm font-medium text-gray-700 max-w-[160px] truncate">
+                                        {{ Auth::user()->displayName() }}
+                                    </span>
+                                    <span dusk="header-role-badge" class="hidden sm:inline-flex tu-chip {{ Auth::user()->roleChipClass() }}">
+                                        {{ Auth::user()->roleLabel() }}
+                                    </span>
+                                @endif
                                 @if (Route::has('password.change.edit'))
                                     <a href="{{ route('password.change.edit') }}"
                                        dusk="nav-change-password"
@@ -388,6 +402,12 @@
                                 </a>
                             @endif
                         @endif
+                        @if ((Auth::user()->isAdmin() || Auth::user()->isLaboran()) && Route::has('profil.show'))
+                            <a href="{{ route('profil.show') }}" dusk="mobile-nav-profil" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold {{ request()->routeIs('profil.*') ? 'text-racing-red' : 'text-gray-900' }} transition-colors hover:text-tiger-flame">
+                                <span>Profil Saya</span>
+                                <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
+                            </a>
+                        @endif
                         @if (Route::has('notifications.index'))
                             <a href="{{ route('notifications.index') }}" dusk="mobile-nav-notifications" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold {{ request()->routeIs('notifications.*') ? 'text-racing-red' : 'text-gray-900' }} transition-colors hover:text-tiger-flame">
                                 <span>Notifikasi ({{ (int) ($navUnreadNotificationCount ?? 0) }})</span>
@@ -482,6 +502,9 @@
                                 @if (Route::has('profil.show'))
                                     <a href="{{ route('profil.show') }}" class="tu-link block w-fit text-gray-700">Profil &amp; Validasi KTM</a>
                                 @endif
+                            @endif
+                            @if ((Auth::user()->isAdmin() || Auth::user()->isLaboran()) && Route::has('profil.show'))
+                                <a href="{{ route('profil.show') }}" dusk="footer-nav-profil" class="tu-link block w-fit text-gray-700">Profil Saya</a>
                             @endif
                             @if (Route::has('notifications.index'))
                                 <a href="{{ route('notifications.index') }}" class="tu-link block w-fit text-gray-700">Pusat Notifikasi</a>
