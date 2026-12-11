@@ -318,6 +318,66 @@
                             </dd>
                         </div>
 
+                        <div class="sm:col-span-2 pt-3 border-t border-gray-100 dark:border-gray-800" dusk="blok-pengambilan-spesimen">
+                            <dt class="font-semibold text-gray-500 dark:text-gray-400">Status Pengambilan Sisa Spesimen</dt>
+                            <dd class="mt-1.5">
+                                @if ($tiket->jenis_sampel === 'digital')
+                                    <div class="rounded border border-gray-200 bg-gray-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                                        <span class="tu-chip tu-chip--cream" dusk="badge-specimen-digital">Tidak Berlaku (Berkas Digital)</span>
+                                        <span class="text-[11px] text-gray-500 dark:text-gray-400">Pengujian digital tidak memerlukan pengambilan sisa spesimen fisik.</span>
+                                    </div>
+                                @elseif ($tiket->isSpecimenReturned())
+                                    <div class="rounded border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                        <div class="flex items-center gap-2">
+                                            <span class="tu-chip tu-chip--mint" dusk="badge-specimen-returned">Sudah Diambil</span>
+                                            <span class="text-xs font-medium text-emerald-900 dark:text-emerald-200">
+                                                Sisa spesimen fisik telah diserahkan kembali kepada pemohon.
+                                            </span>
+                                        </div>
+                                        <span class="tu-mono text-[11px] font-semibold text-emerald-800 dark:text-emerald-200 shrink-0" dusk="text-specimen-returned-at">
+                                            Dikonfirmasi: {{ $tiket->specimen_returned_at->translatedFormat('d F Y, H:i') }} WIB
+                                        </span>
+                                    </div>
+                                @elseif ($tiket->isCompleted())
+                                    <div class="rounded border border-amber-200 bg-amber-50 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                        <div class="space-y-1">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="tu-chip tu-chip--jasmine" dusk="badge-specimen-pending">Menunggu Pengambilan</span>
+                                                <span class="text-xs font-semibold text-amber-900">Sisa spesimen siap diambil di laboratorium.</span>
+                                            </div>
+                                            <p class="text-[11px] text-amber-800 leading-relaxed">
+                                                Harap ambil sisa spesimen fisik maksimal 7 hari kerja setelah LHU terbit dengan menunjukkan resi barcode.
+                                            </p>
+                                        </div>
+                                        @if ($isLaboran)
+                                            <form method="POST"
+                                                  action="{{ route('laboran.antrean.konfirmasi-pengambilan', $tiket->nomor_tiket) }}"
+                                                  dusk="form-konfirmasi-pengambilan"
+                                                  class="shrink-0">
+                                                @csrf
+                                                <button type="submit" dusk="btn-konfirmasi-pengambilan" class="tu-btn tu-btn--sm">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                    <span>Konfirmasi Sisa Spesimen Diambil</span>
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                @elseif ($tiket->isDitolak())
+                                    <div class="rounded border border-red-200 bg-red-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                                        <span class="tu-chip bg-red-100 text-red-800 border-red-200" dusk="badge-specimen-rejected">Tidak Berlaku (Pengajuan Ditolak)</span>
+                                        <span class="text-[11px] text-red-700">Tiket yang ditolak tidak diproses ke tahap pengambilan pascauji.</span>
+                                    </div>
+                                @else
+                                    <div class="rounded border border-gray-200 bg-gray-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                                        <span class="tu-chip tu-chip--cream" dusk="badge-specimen-not-ready">Belum Selesai Diuji</span>
+                                        <span class="text-[11px] text-gray-500 dark:text-gray-400">Konfirmasi pengambilan sisa spesimen tersedia setelah status tiket Selesai.</span>
+                                    </div>
+                                @endif
+                            </dd>
+                        </div>
+
                         @if ($tiket->jenis_sampel === 'digital' && $tiket->tautan_file_cloud)
                             <div class="sm:col-span-2 pt-2 border-t border-gray-100">
                                 <dt class="font-semibold text-gray-500">Tautan Berkas Cloud</dt>
