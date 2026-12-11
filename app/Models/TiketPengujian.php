@@ -24,6 +24,7 @@ class TiketPengujian extends Model
     public const STATUS_SEDANG_DIUJI = 'Sedang Diuji';
     public const STATUS_SELESAI = 'Selesai';
     public const STATUS_DITOLAK = 'Ditolak';
+    public const STATUS_DIBATALKAN = 'Dibatalkan';
 
     private const STAGE_MAP = [
         self::STATUS_MENUNGGU => 2,
@@ -31,6 +32,7 @@ class TiketPengujian extends Model
         self::STATUS_SEDANG_DIUJI => 4,
         self::STATUS_SELESAI => 5,
         self::STATUS_DITOLAK => 0,
+        self::STATUS_DIBATALKAN => 0,
     ];
 
     protected $table = 'tiket_pengujian';
@@ -147,6 +149,21 @@ class TiketPengujian extends Model
     public function isDitolak(): bool
     {
         return $this->status === self::STATUS_DITOLAK;
+    }
+
+    public function isDibatalkan(): bool
+    {
+        return $this->status === self::STATUS_DIBATALKAN;
+    }
+
+    /**
+     * SPK-25: Tiket hanya dapat diedit atau dibatalkan oleh pemilik tiket
+     * apabila statusnya masih "Menunggu Verifikasi".
+     */
+    public function canBeEditedOrCancelledBy(?User $user): bool
+    {
+        return $this->isOwnedBy($user)
+            && $this->status === self::STATUS_MENUNGGU;
     }
 
     public function stageNumber(): int

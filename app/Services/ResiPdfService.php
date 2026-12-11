@@ -65,12 +65,19 @@ class ResiPdfService
         $pdf->addTextRight($rightEdge, 790.0, 'SPESIMEN PENGUJIAN LABORATORIUM', 'Helvetica', 7.5, $muted);
 
         $isDigital = $tiket->jenis_sampel === 'digital';
-        $pillText = $isDigital ? 'BERKAS DIGITAL  |  E-TICKET' : 'SPESIMEN FISIK  |  TEMPEL RESI';
-        $pillBg = $isDigital ? $mint : $jasmine;
-        $pillW = $isDigital ? 132.0 : 144.0;
+        $isCancelled = $tiket->isDibatalkan();
+        if ($isCancelled) {
+            $pillText = 'DIBATALKAN PEMOHON  |  TIDAK BERLAKU';
+            $pillBg = $line;
+            $pillW = 166.0;
+        } else {
+            $pillText = $isDigital ? 'BERKAS DIGITAL  |  E-TICKET' : 'SPESIMEN FISIK  |  TEMPEL RESI';
+            $pillBg = $isDigital ? $mint : $jasmine;
+            $pillW = $isDigital ? 132.0 : 144.0;
+        }
         $pillX = $rightEdge - $pillW;
         $pdf->drawRect($pillX, 769.0, $pillW, 15.5, $pillBg, true);
-        $pdf->addTextCentered($pillX, $pillW, 774.2, $pillText, 'Helvetica-Bold', 7, $ink);
+        $pdf->addTextCentered($pillX, $pillW, 774.2, $pillText, 'Helvetica-Bold', 7, $isCancelled ? $red : $ink);
 
         // Garis Pembatas Header
         $pdf->drawHLine($margin, 756.0, $contentWidth, $line, 0.75);
