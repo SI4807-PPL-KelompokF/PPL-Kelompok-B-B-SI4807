@@ -319,6 +319,114 @@ class Pbi25EditBatalTest extends TestCase
         $showBatal = $this->actingAs($this->pemilik)->get(route('pengajuan.show', $tiketBatal->nomor_tiket));
         $showBatal->assertStatus(200);
         $showBatal->assertSee('Status: Dibatalkan');
+        $showBatal->assertSee('btn-ajukan-ulang-batal');
         $showBatal->assertDontSee('btn-edit-pengajuan');
+
+        $printBatal = $this->actingAs($this->pemilik)->get(route('pengajuan.resi.print', $tiketBatal->nomor_tiket));
+        $printBatal->assertStatus(200);
+        $printBatal->assertSee('Resi Tidak Berlaku');
+        $printBatal->assertDontSee('<style>', false);
+    }
+
+    public function test_edit_menolak_pindah_ke_mesin_maintenance_atau_tanggal_kuota_penuh_orang_lain(): void
+    {
+        $tanggalAwal = now()->addDay()->toDateString();
+        $tanggalPenuh = now()->addDays(3)->toDateString();
+
+        $tiketPemilik = $this->createTicket([
+            'nomor_tiket' => 'TLY-20261208-020',
+            'tanggal_uji' => $tanggalAwal,
+        ]);
+
+        // Pemohon lain sudah mengisi penuh kuota mesin (kuota=1) pada $tanggalPenuh
+        $this->createTicket([
+            'nomor_tiket' => 'TLY-20261208-021',
+            'user_id' => $this->pemohonLain->id,
+            'mesin_lab_id' => $this->mesin->id,
+            'instrumen' => $this->mesin->nama_mesin,
+            'tanggal_uji' => $tanggalPenuh,
+            'barcode_token' => 'TOKEN-SPK25-021',
+        ]);
+
+        $respFull = $this->actingAs($this->pemilik)
+            ->from(route('pengajuan.edit', $tiketPemilik->nomor_tiket))
+            ->put(route('pengajuan.update', $tiketPemilik->nomor_tiket), $this->validUpdatePayload([
+                'mesin_lab_id' => $this->mesin->id,
+                'tanggal_uji' => $tanggalPenuh,
+                'jenis_sampel' => 'fisik',
+            ]));
+
+        $respFull->assertRedirect(route('pengajuan.edit', $tiketPemilik->nomor_tiket));
+        $respFull->assertSessionHasErrors('tanggal_uji');
+
+        $mesinMaint = MesinLab::create([
+            'nama_mesin' => 'SEM-EDX Maintenance SPK25',
+            'kategori_layanan' => 'Material & Kimia Terapan',
+            'laboratorium' => 'Lab Karakterisasi Material',
+            'status_mesin' => MesinLab::STATUS_MAINTENANCE,
+            'kuota_harian' => 3,
+            'estimasi_sla_hari' => 3,
+            'sop_penyiapan' => 'Sampel kering konduktif.',
+        ]);
+
+        $respMaint = $this->actingAs($this->pemilik)
+            ->from(route('pengajuan.edit', $tiketPemilik->nomor_tiket))
+            ->put(route('pengajuan.update', $tiketPemilik->nomor_tiket), $this->validUpdatePayload([
+                'mesin_lab_id' => $mesinMaint->id,
+                'tanggal_uji' => $tanggalAwal,
+                'jenis_sampel' => 'fisik',
+            ]));
+
+        $respMaint->assertRedirect(route('pengajuan.edit', $tiketPemilik->nomor_tiket));
+        $respMaint->assertSessionHasErrors('mesin_lab_id');
+    }
+
+    public function test_konversi_digital_ke_fisik_membersihkan_tautan_cloud_dan_mencatat_rincian_diff_versi_beruntun(): void
+    {
+        $tiket = $this->createTicket([
+            'nomor_tiket' => 'TLY-20261208-030',
+            'jenis_sampel' => 'digital',
+            'tautan_file_cloud' => 'https://drive.google.com/drive/folders/awal-digital',
+        ]);
+
+        // Edit ke-1: ubah dari digital ke fisik meski input tautan_file_cloud masih terisi string draft non-URL
+        $resp1 = $this->actingAs($this->pemilik)->put(
+            route('pengajuan.update', $tiket->nomor_tiket),
+            $this->validUpdatePayload([
+                'mesin_lab_id' => $this->mesinCadangan->id,
+                'jenis_sampel' => 'fisik',
+                'tautan_file_cloud' => 'draft-bukan-url-tersembunyi',
+                'nama_sampel' => 'Spesimen Padatan Kristal V1',
+            ])
+        );
+
+        $resp1->assertRedirect(route('pengajuan.show', $tiket->nomor_tiket));
+        $tiket->refresh();
+        $this->assertEquals('fisik', $tiket->jenis_sampel);
+        $this->assertNull($tiket->tautan_file_cloud);
+
+        // Edit ke-2: ubah nama sampel lagi untuk memastikan versi audit naik ke v2 dan mencatat rincian diff
+        $resp2 = $this->actingAs($this->pemilik)->put(
+            route('pengajuan.update', $tiket->nomor_tiket),
+            $this->validUpdatePayload([
+                'mesin_lab_id' => $this->mesinCadangan->id,
+                'jenis_sampel' => 'fisik',
+                'tautan_file_cloud' => null,
+                'nama_sampel' => 'Spesimen Padatan Kristal V2',
+            ])
+        );
+
+        $resp2->assertRedirect(route('pengajuan.show', $tiket->nomor_tiket));
+
+        $audits = AuditTrail::where('tiket_pengujian_id', $tiket->id)
+            ->where('aksi', AuditTrail::AKSI_EDIT_PENGAJUAN)
+            ->orderBy('versi')
+            ->get();
+
+        $this->assertCount(2, $audits);
+        $this->assertEquals(1, $audits[0]->versi);
+        $this->assertStringContainsString('Bentuk Sampel (digital -> fisik)', $audits[0]->keterangan);
+        $this->assertEquals(2, $audits[1]->versi);
+        $this->assertStringContainsString('Nama Sampel', $audits[1]->keterangan);
     }
 }

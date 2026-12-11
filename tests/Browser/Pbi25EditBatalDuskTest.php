@@ -104,9 +104,12 @@ class Pbi25EditBatalDuskTest extends DuskTestCase
                 $browser->click('@theme-toggle')
                     ->pause(150);
 
-                // 2. Pemilik membuka halaman edit & memperbarui data pengajuan
+                // 2. Pemilik membuka halaman edit, memverifikasi snapshot & slot aktif sendiri, lalu memperbarui data
                 $this->jsClick($browser, '@btn-edit-pengajuan');
                 $browser->waitForText('Edit Pengajuan Uji Lab', 15)
+                    ->assertPresent('@panel-ringkasan-tiket-aktif')
+                    ->assertSee('1 / 1 Slot Tersedia')
+                    ->assertVisible('@badge-slot-aktif-sendiri')
                     ->assertPresent('@input-nama-sampel')
                     ->clear('@input-nama-sampel')
                     ->type('@input-nama-sampel', 'Sampel Diubah Via Dusk')
@@ -118,15 +121,20 @@ class Pbi25EditBatalDuskTest extends DuskTestCase
                     ->assertSee('Sampel Diubah Via Dusk')
                     ->assertPresent('@alert-sukses-pengajuan');
 
-                // 3. Pemilik membuka modal konfirmasi & membatalkan pengajuan
+                // 3. Pemilik membuka modal konfirmasi, memilih chip alasan cepat, & membatalkan pengajuan
                 $this->jsClick($browser, '@btn-batal-pengajuan');
                 $browser->waitFor('@modal-batal-pengajuan', 10)
                     ->assertVisible('@modal-batal-pengajuan')
-                    ->type('@input-alasan-pembatalan', 'Pembatalan uji coba Dusk SPK-25');
+                    ->assertPresent('@chip-alasan-preparasi');
+
+                $this->jsClick($browser, '@chip-alasan-preparasi');
+                $browser->pause(100)
+                    ->assertValue('@input-alasan-pembatalan', 'Spesimen perlu preparasi ulang sesuai SOP laboratorium.');
 
                 $this->jsClick($browser, '@btn-konfirmasi-batal');
                 $browser->waitFor('@badge-status-dibatalkan', 15)
                     ->assertSee('Status: Dibatalkan')
+                    ->assertPresent('@btn-ajukan-ulang-batal')
                     ->assertMissing('@btn-edit-pengajuan')
                     ->assertMissing('@btn-batal-pengajuan');
 
