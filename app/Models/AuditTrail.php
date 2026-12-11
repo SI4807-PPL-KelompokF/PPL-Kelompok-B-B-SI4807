@@ -17,6 +17,7 @@ class AuditTrail extends Model
     public const AKSI_UNGGAH = 'UNGGAH_HASIL_UJI';
     public const AKSI_REVISI = 'REVISI_HASIL_UJI';
     public const AKSI_TOLAK_SAMPEL = 'TOLAK_SAMPEL';
+    public const AKSI_PENGAMBILAN_SPESIMEN = 'PENGAMBILAN_SPESIMEN';
 
     public const LHU_ACTIONS = [
         self::AKSI_UNGGAH,
@@ -70,6 +71,7 @@ class AuditTrail extends Model
             self::AKSI_UNGGAH => 'Unggah Hasil Uji (LHU)',
             self::AKSI_REVISI => 'Revisi Hasil Uji (LHU)',
             self::AKSI_TOLAK_SAMPEL => 'Penolakan Pengajuan Sampel',
+            self::AKSI_PENGAMBILAN_SPESIMEN => 'Konfirmasi Pengambilan Sisa Spesimen',
         ];
 
         return $labels[$this->aksi] ?? ucwords(strtolower(str_replace('_', ' ', (string) $this->aksi)));
@@ -112,6 +114,7 @@ class AuditTrail extends Model
             self::AKSI_UNGGAH => TiketPengujian::STATUS_SEDANG_DIUJI,
             self::AKSI_REVISI => TiketPengujian::STATUS_SELESAI,
             self::AKSI_TOLAK_SAMPEL => TiketPengujian::STATUS_MENUNGGU,
+            self::AKSI_PENGAMBILAN_SPESIMEN => TiketPengujian::STATUS_SELESAI,
         ];
 
         return $fallbackMap[$this->aksi] ?? null;
@@ -146,6 +149,7 @@ class AuditTrail extends Model
             self::AKSI_UNGGAH => TiketPengujian::STATUS_SELESAI,
             self::AKSI_REVISI => TiketPengujian::STATUS_SELESAI,
             self::AKSI_TOLAK_SAMPEL => TiketPengujian::STATUS_DITOLAK,
+            self::AKSI_PENGAMBILAN_SPESIMEN => TiketPengujian::STATUS_SELESAI,
         ];
 
         return $fallbackMap[$this->aksi] ?? ($this->tiketPengujian ? $this->tiketPengujian->status : '-');

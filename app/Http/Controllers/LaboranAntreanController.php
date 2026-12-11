@@ -355,6 +355,57 @@ class LaboranAntreanController extends Controller
     }
 
     /**
+     * Mengonfirmasi pengambilan sisa spesimen fisik untuk tiket berstatus Selesai (SPK-28).
+     */
+    public function konfirmasiPengambilan(Request $request, string $nomorTiket)
+    {
+        $tiket = DB::transaction(function () use ($request, $nomorTiket) {
+            $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($tiket->jenis_sampel !== 'fisik') {
+                abort(422, 'Konfirmasi pengambilan sisa spesimen hanya berlaku untuk sampel fisik.');
+            }
+
+            if ($tiket->status !== TiketPengujian::STATUS_SELESAI) {
+                abort(422, 'Konfirmasi pengambilan sisa spesimen hanya dapat dilakukan pada tiket berstatus Selesai.');
+            }
+
+            if ($tiket->specimen_returned_at !== null) {
+                abort(422, 'Pengambilan sisa spesimen untuk tiket ini sudah pernah dikonfirmasi.');
+            }
+
+            $tiket->specimen_returned_at = now();
+            $tiket->save();
+
+            $this->catatAudit(
+                $tiket,
+                $tiket->status,
+                $tiket->status,
+                AuditTrail::AKSI_PENGAMBILAN_SPESIMEN,
+                'Laboran mengonfirmasi pengambilan sisa spesimen fisik oleh pemohon.',
+                $request
+            );
+
+            return $tiket;
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'ok',
+                'nomor_tiket' => $tiket->nomor_tiket,
+                'specimen_returned_at' => optional($tiket->specimen_returned_at)->toIso8601String(),
+                'message' => "Pengambilan sisa spesimen untuk tiket {$nomorTiket} berhasil dikonfirmasi.",
+            ]);
+        }
+
+        return redirect()
+            ->route('pengajuan.show', $tiket->nomor_tiket)
+            ->with('status', "Pengambilan sisa spesimen untuk tiket {$nomorTiket} berhasil dikonfirmasi.");
+    }
+
+    /**
      * Mencatat perubahan status antrean ke audit_trails.
      */
     private function catatAudit(
