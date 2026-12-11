@@ -39,6 +39,11 @@ Route::get('/lacak-sampel/{nomorTiket}', [LandingController::class, 'track'])
     ->middleware('throttle:60,1')
     ->name('public.track');
 
+Route::get('/verifikasi-lhu/{nomorTiket}', [\App\Http\Controllers\VerifikasiLhuController::class, 'show'])
+    ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+    ->middleware('throttle:60,1')
+    ->name('verifikasi-lhu.show');
+
 Route::get('/api/fakultas/{fakultasId}/prodi', [AdminFakultasProdiController::class, 'getProdiByFakultas'])
     ->name('api.fakultas.prodi');
 
