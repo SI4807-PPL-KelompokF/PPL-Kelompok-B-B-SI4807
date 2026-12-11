@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class PengajuanUjiController extends Controller
 {
@@ -247,10 +248,44 @@ class PengajuanUjiController extends Controller
         $mesinList = MesinLab::orderBy('laboratorium')->orderBy('nama_mesin')->get();
         $fakultasProdiMap = Fakultas::getFakultasProdiMap();
 
+        $existingDate = $tiket->tanggal_uji ? $tiket->tanggal_uji->toDateString() : now()->toDateString();
+        $windowStart = min($existingDate, now()->toDateString());
+        $windowEnd = max($existingDate, now()->addDays(30)->toDateString());
+
+        $activeBookings = TiketPengujian::select(['id', 'mesin_lab_id', 'instrumen', 'tanggal_uji'])
+            ->whereBetween('tanggal_uji', [$windowStart, $windowEnd])
+            ->whereNotIn('status', [
+                TiketPengujian::STATUS_DITOLAK,
+                TiketPengujian::STATUS_DIBATALKAN,
+            ])
+            ->get();
+
+        $terpakaiPerMesinTanggal = [];
+        foreach ($mesinList as $m) {
+            $byDate = [];
+            foreach ($activeBookings as $b) {
+                $matchesMachine = ((int) $b->mesin_lab_id === (int) $m->id) || ($b->instrumen === $m->nama_mesin);
+                if (!$matchesMachine || !$b->tanggal_uji) {
+                    continue;
+                }
+                $dKey = $b->tanggal_uji->toDateString();
+                $byDate[$dKey] = ($byDate[$dKey] ?? 0) + 1;
+            }
+            $terpakaiPerMesinTanggal[$m->id] = $byDate;
+        }
+
+        $originalSlot = [
+            'mesin_id' => $tiket->mesin_lab_id ? (int) $tiket->mesin_lab_id : null,
+            'instrumen' => (string) $tiket->instrumen,
+            'tanggal' => $tiket->tanggal_uji ? $tiket->tanggal_uji->toDateString() : null,
+        ];
+
         return view('pengajuan.edit', [
             'tiket' => $tiket,
             'mesinList' => $mesinList,
             'fakultasProdiMap' => $fakultasProdiMap,
+            'terpakaiPerMesinTanggal' => $terpakaiPerMesinTanggal,
+            'originalSlot' => $originalSlot,
             'user' => $user,
         ]);
     }
@@ -260,23 +295,69 @@ class PengajuanUjiController extends Controller
      */
     public function update(UpdatePengajuanUjiRequest $request, string $nomorTiket)
     {
-        $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)->firstOrFail();
         $user = Auth::user();
-
-        abort_unless(
-            $tiket->canBeEditedOrCancelledBy($user),
-            403,
-            'Pengajuan hanya dapat diubah oleh pemilik tiket saat berstatus Menunggu Verifikasi.'
-        );
-
         $mesin = MesinLab::findOrFail($request->input('mesin_lab_id'));
 
-        DB::transaction(function () use ($request, $user, $tiket, $mesin) {
-            $jenisSampel = $request->input('jenis_sampel');
-            $prevDate = $tiket->tanggal_uji ? $tiket->tanggal_uji->format('d/m/Y') : '-';
-            $prevSummary = Str::limit("{$tiket->nama_sampel} ({$tiket->instrumen}, {$prevDate})", 240);
+        $tiket = DB::transaction(function () use ($request, $user, $nomorTiket, $mesin) {
+            $lockedTiket = TiketPengujian::where('nomor_tiket', $nomorTiket)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            $tiket->update([
+            abort_unless(
+                $lockedTiket->canBeEditedOrCancelledBy($user),
+                403,
+                'Pengajuan hanya dapat diubah oleh pemilik tiket saat berstatus Menunggu Verifikasi.'
+            );
+
+            $tanggalBaru = (string) $request->input('tanggal_uji');
+            $tanggalLamaIso = $lockedTiket->tanggal_uji ? $lockedTiket->tanggal_uji->toDateString() : null;
+            $sameSlot = (((int) $lockedTiket->mesin_lab_id === (int) $mesin->id) || ($lockedTiket->instrumen === $mesin->nama_mesin))
+                && $tanggalLamaIso === $tanggalBaru;
+
+            if (!$sameSlot && $mesin->sisaKuotaHarian($tanggalBaru) <= 0) {
+                throw ValidationException::withMessages([
+                    'tanggal_uji' => "Kuota pengujian harian untuk {$mesin->nama_mesin} pada tanggal tersebut telah penuh (0/{$mesin->kuota_harian} slot tersisa). Silakan pilih tanggal lain.",
+                ]);
+            }
+
+            $jenisSampel = (string) $request->input('jenis_sampel');
+            $tautanBaru = $jenisSampel === 'digital' ? $request->input('tautan_file_cloud') : null;
+            $prevDate = $lockedTiket->tanggal_uji ? $lockedTiket->tanggal_uji->format('d/m/Y') : '-';
+            $prevSummary = Str::limit("{$lockedTiket->nama_sampel} ({$lockedTiket->instrumen}, {$prevDate})", 240);
+
+            $perubahan = [];
+            if ((string) $lockedTiket->instrumen !== (string) $mesin->nama_mesin) {
+                $perubahan[] = "Instrumen ({$lockedTiket->instrumen} -> {$mesin->nama_mesin})";
+            }
+            if ($tanggalLamaIso !== $tanggalBaru) {
+                $newDatePreview = \Carbon\Carbon::parse($tanggalBaru)->format('d/m/Y');
+                $perubahan[] = "Tanggal Uji ({$prevDate} -> {$newDatePreview})";
+            }
+            if ((string) $lockedTiket->nama_sampel !== (string) $request->input('nama_sampel')) {
+                $perubahan[] = 'Nama Sampel';
+            }
+            if ((string) $lockedTiket->jenis_sampel !== $jenisSampel) {
+                $perubahan[] = "Bentuk Sampel ({$lockedTiket->jenis_sampel} -> {$jenisSampel})";
+            }
+            if ((string) ($lockedTiket->tautan_file_cloud ?? '') !== (string) ($tautanBaru ?? '')) {
+                $perubahan[] = 'Tautan Cloud';
+            }
+            if ((string) $lockedTiket->deskripsi_sampel !== (string) $request->input('deskripsi_sampel')) {
+                $perubahan[] = 'Deskripsi Sampel';
+            }
+            if ((string) $lockedTiket->tujuan_pengujian !== (string) $request->input('tujuan_pengujian')) {
+                $perubahan[] = 'Tujuan Pengujian';
+            }
+            if (
+                (string) $lockedTiket->nama_pemohon !== (string) $request->input('nama_pemohon')
+                || (string) $lockedTiket->nim_nip !== (string) $request->input('nim_nip')
+                || (string) $lockedTiket->fakultas !== (string) $request->input('fakultas')
+                || (string) $lockedTiket->prodi !== (string) $request->input('prodi')
+            ) {
+                $perubahan[] = 'Identitas Akademik';
+            }
+
+            $lockedTiket->update([
                 'nama_pemohon' => $request->input('nama_pemohon'),
                 'nim_nip' => $request->input('nim_nip'),
                 'fakultas' => $request->input('fakultas'),
@@ -286,32 +367,40 @@ class PengajuanUjiController extends Controller
                 'deskripsi_sampel' => $request->input('deskripsi_sampel'),
                 'tujuan_pengujian' => $request->input('tujuan_pengujian'),
                 'jenis_sampel' => $jenisSampel,
-                'tautan_file_cloud' => $jenisSampel === 'digital' ? $request->input('tautan_file_cloud') : null,
+                'tautan_file_cloud' => $tautanBaru,
                 'instrumen' => $mesin->nama_mesin,
                 'laboratorium' => $mesin->laboratorium,
-                'tanggal_uji' => $request->input('tanggal_uji'),
+                'tanggal_uji' => $tanggalBaru,
             ]);
 
-            $editVersi = AuditTrail::where('tiket_pengujian_id', $tiket->id)
+            $editVersi = AuditTrail::where('tiket_pengujian_id', $lockedTiket->id)
                 ->where('aksi', AuditTrail::AKSI_EDIT_PENGAJUAN)
                 ->count() + 1;
 
-            $newDate = $tiket->tanggal_uji ? $tiket->tanggal_uji->format('d/m/Y') : '-';
+            $newDate = $lockedTiket->tanggal_uji ? $lockedTiket->tanggal_uji->format('d/m/Y') : '-';
+            $rincianDiff = !empty($perubahan)
+                ? ' Perubahan: ' . implode(', ', $perubahan) . '.'
+                : '';
 
             AuditTrail::create([
-                'tiket_pengujian_id' => $tiket->id,
+                'tiket_pengujian_id' => $lockedTiket->id,
                 'user_id' => $user->id,
                 'nama_aktor' => $user->displayName(),
                 'aksi' => AuditTrail::AKSI_EDIT_PENGAJUAN,
                 'status_lama' => TiketPengujian::STATUS_MENUNGGU,
                 'status_baru' => TiketPengujian::STATUS_MENUNGGU,
                 'berkas_lama' => $prevSummary,
-                'berkas_baru' => "Resi-{$tiket->nomor_tiket}.pdf",
+                'berkas_baru' => "Resi-{$lockedTiket->nomor_tiket}.pdf",
                 'ukuran_bytes' => 1024,
                 'versi' => $editVersi,
-                'keterangan' => "Pemohon memperbarui data pengajuan '{$tiket->nama_sampel}' pada instrumen {$mesin->nama_mesin} (tanggal uji {$newDate}).",
+                'keterangan' => Str::limit(
+                    "Pemohon memperbarui data pengajuan '{$lockedTiket->nama_sampel}' pada instrumen {$mesin->nama_mesin} (tanggal uji {$newDate}).{$rincianDiff}",
+                    480
+                ),
                 'ip_address' => $request->ip(),
             ]);
+
+            return $lockedTiket;
         });
 
         try {
@@ -334,11 +423,11 @@ class PengajuanUjiController extends Controller
      */
     public function cancel(Request $request, string $nomorTiket)
     {
-        $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)->firstOrFail();
         $user = Auth::user();
 
+        $tiketAwal = TiketPengujian::where('nomor_tiket', $nomorTiket)->firstOrFail();
         abort_unless(
-            $tiket->canBeEditedOrCancelledBy($user),
+            $tiketAwal->canBeEditedOrCancelledBy($user),
             403,
             'Pengajuan hanya dapat dibatalkan oleh pemilik tiket saat berstatus Menunggu Verifikasi.'
         );
@@ -347,34 +436,57 @@ class PengajuanUjiController extends Controller
             'alasan_pembatalan' => ['nullable', 'string', 'max:500'],
         ]);
 
-        DB::transaction(function () use ($request, $user, $tiket, $validated) {
-            $tiket->update([
+        $tiket = DB::transaction(function () use ($request, $user, $nomorTiket, $validated) {
+            $lockedTiket = TiketPengujian::where('nomor_tiket', $nomorTiket)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_unless(
+                $lockedTiket->canBeEditedOrCancelledBy($user),
+                403,
+                'Pengajuan hanya dapat dibatalkan oleh pemilik tiket saat berstatus Menunggu Verifikasi.'
+            );
+
+            $lockedTiket->update([
                 'status' => TiketPengujian::STATUS_DIBATALKAN,
             ]);
 
             $alasan = trim((string) ($validated['alasan_pembatalan'] ?? ''));
+            $tglSlot = $lockedTiket->tanggal_uji ? $lockedTiket->tanggal_uji->format('d/m/Y') : '-';
             $keterangan = $alasan !== ''
-                ? "Pemohon membatalkan pengajuan '{$tiket->nama_sampel}' sebelum verifikasi laboran. Alasan: {$alasan}"
-                : "Pemohon membatalkan pengajuan '{$tiket->nama_sampel}' sebelum verifikasi laboran. Kuota harian instrumen dibebaskan.";
+                ? "Pemohon membatalkan pengajuan '{$lockedTiket->nama_sampel}' ({$lockedTiket->instrumen}, jadwal {$tglSlot}) sebelum verifikasi laboran. Alasan: {$alasan}"
+                : "Pemohon membatalkan pengajuan '{$lockedTiket->nama_sampel}' ({$lockedTiket->instrumen}, jadwal {$tglSlot}) sebelum verifikasi laboran. Kuota harian instrumen dibebaskan.";
 
             AuditTrail::create([
-                'tiket_pengujian_id' => $tiket->id,
+                'tiket_pengujian_id' => $lockedTiket->id,
                 'user_id' => $user->id,
                 'nama_aktor' => $user->displayName(),
                 'aksi' => AuditTrail::AKSI_BATAL_PENGAJUAN,
                 'status_lama' => TiketPengujian::STATUS_MENUNGGU,
                 'status_baru' => TiketPengujian::STATUS_DIBATALKAN,
-                'berkas_lama' => "Resi-{$tiket->nomor_tiket}.pdf",
+                'berkas_lama' => "Resi-{$lockedTiket->nomor_tiket}.pdf",
                 'berkas_baru' => '-',
                 'ukuran_bytes' => 0,
                 'versi' => 1,
-                'keterangan' => $keterangan,
+                'keterangan' => Str::limit($keterangan, 480),
                 'ip_address' => $request->ip(),
             ]);
+
+            return $lockedTiket;
         });
+
+        try {
+            $pdfContent = $this->resiPdfService->generate($tiket->fresh());
+            $fileName = "resi_{$tiket->nomor_tiket}.pdf";
+            $storagePath = "pengajuan_resi/{$fileName}";
+            Storage::disk('local')->put($storagePath, $pdfContent);
+            $tiket->update(['barcode_path' => $storagePath]);
+        } catch (\Throwable $e) {
+            // PDF dapat di-generate ulang on the fly bila ada kendala disk
+        }
 
         return redirect()
             ->route('pengajuan.show', $tiket->nomor_tiket)
-            ->with('status', "Pengajuan {$tiket->nomor_tiket} berhasil dibatalkan.");
+            ->with('status', "Pengajuan {$tiket->nomor_tiket} berhasil dibatalkan dan kuota instrumen telah dibebaskan.");
     }
 }

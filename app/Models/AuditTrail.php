@@ -192,8 +192,8 @@ class AuditTrail extends Model
             TiketPengujian::STATUS_SEDANG_DIUJI => 'lu-chip--flame',
             TiketPengujian::STATUS_DALAM_ANTREAN => 'tu-chip--jasmine',
             TiketPengujian::STATUS_MENUNGGU => 'tu-chip--cream',
-            TiketPengujian::STATUS_DITOLAK => 'bg-red-100 text-red-800 border-red-200',
-            TiketPengujian::STATUS_DIBATALKAN => 'bg-gray-100 text-gray-700 border-gray-300',
+            TiketPengujian::STATUS_DITOLAK => 'bg-red-100 text-red-800 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800/70',
+            TiketPengujian::STATUS_DIBATALKAN => 'bg-gray-100 text-gray-700 border-gray-300 dark:bg-gray-800 dark:text-gray-200 dark:border-gray-700',
         ];
 
         return $classes[$status] ?? 'bg-gray-100 text-gray-700 border-gray-200';

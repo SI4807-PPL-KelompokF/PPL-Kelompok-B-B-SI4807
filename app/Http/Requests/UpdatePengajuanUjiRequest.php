@@ -24,6 +24,30 @@ class UpdatePengajuanUjiRequest extends FormRequest
     }
 
     /**
+     * Normalisasi input sebelum validasi agar perpindahan sampel digital -> fisik
+     * tidak menyisakan teks URL draft tersembunyi serta bebas spasi berlebih.
+     */
+    protected function prepareForValidation(): void
+    {
+        $jenisSampel = trim((string) $this->input('jenis_sampel', ''));
+        $tautanCloud = $jenisSampel === 'fisik'
+            ? null
+            : (($rawUrl = trim((string) $this->input('tautan_file_cloud', ''))) !== '' ? $rawUrl : null);
+
+        $this->merge([
+            'nama_pemohon' => trim((string) $this->input('nama_pemohon', '')),
+            'nim_nip' => trim((string) $this->input('nim_nip', '')),
+            'fakultas' => trim((string) $this->input('fakultas', '')),
+            'prodi' => trim((string) $this->input('prodi', '')),
+            'nama_sampel' => trim((string) $this->input('nama_sampel', '')),
+            'deskripsi_sampel' => trim((string) $this->input('deskripsi_sampel', '')),
+            'tujuan_pengujian' => trim((string) $this->input('tujuan_pengujian', '')),
+            'jenis_sampel' => $jenisSampel,
+            'tautan_file_cloud' => $tautanCloud,
+        ]);
+    }
+
+    /**
      * Aturan validasi pembaruan formulir pengajuan uji lab (SPK-25).
      *
      * @return array<string, mixed>
