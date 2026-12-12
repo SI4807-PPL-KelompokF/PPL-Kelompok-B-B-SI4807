@@ -61,6 +61,7 @@ class TiketPengujian extends Model
         'received_at',
         'testing_at',
         'completed_at',
+        'specimen_returned_at',
         'rejected_at',
         'alasan_penolakan',
     ];
@@ -71,6 +72,7 @@ class TiketPengujian extends Model
         'received_at' => 'datetime',
         'testing_at' => 'datetime',
         'completed_at' => 'datetime',
+        'specimen_returned_at' => 'datetime',
         'rejected_at' => 'datetime',
     ];
 
@@ -151,6 +153,18 @@ class TiketPengujian extends Model
         return $this->status === self::STATUS_DITOLAK;
     }
 
+    public function isSpecimenReturned(): bool
+    {
+        return $this->specimen_returned_at !== null;
+    }
+
+    public function canConfirmSpecimenReturn(): bool
+    {
+        return $this->jenis_sampel === 'fisik'
+            && $this->isCompleted()
+            && !$this->isSpecimenReturned();
+    }
+
     public function isDibatalkan(): bool
     {
         return $this->status === self::STATUS_DIBATALKAN;
@@ -227,7 +241,7 @@ class TiketPengujian extends Model
     }
 
     /**
-     * Data timeline untuk tampilan tracking PBI-09.
+     * Data timeline untuk tracking PBI-09.
      */
     public function getTimelineData(): array
     {

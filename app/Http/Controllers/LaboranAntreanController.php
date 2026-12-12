@@ -25,6 +25,7 @@ class LaboranAntreanController extends Controller
     {
         $statusFilter = $request->query('status', 'all');
         $search = trim((string) $request->query('q', ''));
+        $scan = trim((string) $request->query('scan', ''));
         $tugasSaya = $request->boolean('tugas_saya');
 
         $baseActive = TiketPengujian::whereIn('status', [
@@ -75,11 +76,44 @@ class LaboranAntreanController extends Controller
             ->orderBy('name')
             ->get();
 
+        $scannedTicket = null;
+        $scanMatches = collect();
+
+        if ($scan !== '') {
+            $scanLower = mb_strtolower($scan);
+            $scannedTicket = TiketPengujian::with(['mesinLab', 'laboranInCharge', 'dokumenHasil'])
+                ->where(function ($q) use ($scanLower) {
+                    $q->whereRaw('LOWER(nomor_tiket) = ?', [$scanLower])
+                        ->orWhereRaw('LOWER(barcode_token) = ?', [$scanLower]);
+                })
+                ->first();
+
+            if ($scannedTicket === null) {
+                $like = '%' . $scanLower . '%';
+                $scanMatches = TiketPengujian::with(['mesinLab', 'laboranInCharge', 'dokumenHasil'])
+                    ->where(function ($q) use ($like) {
+                        $q->whereRaw('LOWER(nomor_tiket) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(barcode_token) LIKE ?', [$like]);
+                    })
+                    ->orderByDesc('id')
+                    ->limit(5)
+                    ->get();
+
+                if ($scanMatches->count() === 1) {
+                    $scannedTicket = $scanMatches->first();
+                    $scanMatches = collect();
+                }
+            }
+        }
+
         return view('laboran.antrean', compact(
             'tiketList',
             'metrics',
             'statusFilter',
             'search',
+            'scan',
+            'scannedTicket',
+            'scanMatches',
             'tugasSaya',
             'laboranList'
         ));
@@ -352,6 +386,57 @@ class LaboranAntreanController extends Controller
         return redirect()
             ->route('laboran.antrean.index', $request->only(['status', 'q', 'tugas_saya']))
             ->with('status', "Pengajuan tiket {$nomorTiket} berhasil ditolak.");
+    }
+
+    /**
+     * Mengonfirmasi pengambilan sisa spesimen fisik untuk tiket berstatus Selesai (SPK-28).
+     */
+    public function konfirmasiPengambilan(Request $request, string $nomorTiket)
+    {
+        $tiket = DB::transaction(function () use ($request, $nomorTiket) {
+            $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($tiket->jenis_sampel !== 'fisik') {
+                abort(422, 'Konfirmasi pengambilan sisa spesimen hanya berlaku untuk sampel fisik.');
+            }
+
+            if ($tiket->status !== TiketPengujian::STATUS_SELESAI) {
+                abort(422, 'Konfirmasi pengambilan sisa spesimen hanya dapat dilakukan pada tiket berstatus Selesai.');
+            }
+
+            if ($tiket->specimen_returned_at !== null) {
+                abort(422, 'Pengambilan sisa spesimen untuk tiket ini sudah pernah dikonfirmasi.');
+            }
+
+            $tiket->specimen_returned_at = now();
+            $tiket->save();
+
+            $this->catatAudit(
+                $tiket,
+                $tiket->status,
+                $tiket->status,
+                AuditTrail::AKSI_PENGAMBILAN_SPESIMEN,
+                'Laboran mengonfirmasi pengambilan sisa spesimen fisik oleh pemohon.',
+                $request
+            );
+
+            return $tiket;
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'ok',
+                'nomor_tiket' => $tiket->nomor_tiket,
+                'specimen_returned_at' => optional($tiket->specimen_returned_at)->toIso8601String(),
+                'message' => "Pengambilan sisa spesimen untuk tiket {$nomorTiket} berhasil dikonfirmasi.",
+            ]);
+        }
+
+        return redirect()
+            ->route('pengajuan.show', $tiket->nomor_tiket)
+            ->with('status', "Pengambilan sisa spesimen untuk tiket {$nomorTiket} berhasil dikonfirmasi.");
     }
 
     /**
