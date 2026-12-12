@@ -25,6 +25,7 @@ class LaboranAntreanController extends Controller
     {
         $statusFilter = $request->query('status', 'all');
         $search = trim((string) $request->query('q', ''));
+        $scan = trim((string) $request->query('scan', ''));
         $tugasSaya = $request->boolean('tugas_saya');
 
         $baseActive = TiketPengujian::whereIn('status', [
@@ -75,11 +76,44 @@ class LaboranAntreanController extends Controller
             ->orderBy('name')
             ->get();
 
+        $scannedTicket = null;
+        $scanMatches = collect();
+
+        if ($scan !== '') {
+            $scanLower = mb_strtolower($scan);
+            $scannedTicket = TiketPengujian::with(['mesinLab', 'laboranInCharge', 'dokumenHasil'])
+                ->where(function ($q) use ($scanLower) {
+                    $q->whereRaw('LOWER(nomor_tiket) = ?', [$scanLower])
+                        ->orWhereRaw('LOWER(barcode_token) = ?', [$scanLower]);
+                })
+                ->first();
+
+            if ($scannedTicket === null) {
+                $like = '%' . $scanLower . '%';
+                $scanMatches = TiketPengujian::with(['mesinLab', 'laboranInCharge', 'dokumenHasil'])
+                    ->where(function ($q) use ($like) {
+                        $q->whereRaw('LOWER(nomor_tiket) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(barcode_token) LIKE ?', [$like]);
+                    })
+                    ->orderByDesc('id')
+                    ->limit(5)
+                    ->get();
+
+                if ($scanMatches->count() === 1) {
+                    $scannedTicket = $scanMatches->first();
+                    $scanMatches = collect();
+                }
+            }
+        }
+
         return view('laboran.antrean', compact(
             'tiketList',
             'metrics',
             'statusFilter',
             'search',
+            'scan',
+            'scannedTicket',
+            'scanMatches',
             'tugasSaya',
             'laboranList'
         ));
