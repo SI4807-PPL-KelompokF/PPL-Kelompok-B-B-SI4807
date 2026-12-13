@@ -123,6 +123,9 @@ Route::prefix('laboran')->name('laboran.')->middleware(['auth', 'laboran'])->gro
     Route::match(['post', 'patch'], '/antrean/{nomorTiket}/assign-pic', [LaboranAntreanController::class, 'assignPic'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('antrean.assign-pic');
+    Route::match(['post', 'patch'], '/antrean/{nomorTiket}/konfirmasi-pengambilan', [LaboranAntreanController::class, 'konfirmasiPengambilan'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('antrean.konfirmasi-pengambilan');
 
     // PBI-13/14/15: Unggah & Revisi Dokumen Hasil Uji (LHU)
     Route::get('/pengujian', [LaboranHasilUjiController::class, 'index'])->name('pengujian.index');
