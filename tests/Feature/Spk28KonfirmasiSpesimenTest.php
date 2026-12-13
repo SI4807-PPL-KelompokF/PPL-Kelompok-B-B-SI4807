@@ -110,7 +110,7 @@ class Spk28KonfirmasiSpesimenTest extends TestCase
         $tiket = $this->createTiket('TLY-SPK28-OK-01', $pemohon);
 
         $this->actingAs($laboran)
-            ->post(route('laboran.antrean.konfirmasi-pengambilan', $tiket->nomor_tiket))
+            ->post(route('laboran.antrean.konfirmasi-pengambilan', strtolower($tiket->nomor_tiket)))
             ->assertRedirect(route('pengajuan.show', $tiket->nomor_tiket))
             ->assertSessionHas('status', "Pengambilan sisa spesimen untuk tiket {$tiket->nomor_tiket} berhasil dikonfirmasi.");
 
