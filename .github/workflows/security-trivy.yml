@@ -1,0 +1,93 @@
+name: Security Scan (Trivy)
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy-fs-scan:
+    name: Trivy Vulnerability & Secret Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy filesystem scan (JSON report)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,secret'
+          format: 'json'
+          output: 'trivy-results.json'
+          exit-code: '0'
+
+      - name: Summarize Trivy findings
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from collections import Counter
+
+          summary_path = os.environ["GITHUB_STEP_SUMMARY"]
+          with open("trivy-results.json", encoding="utf-8") as f:
+              data = json.load(f)
+
+          vuln_counts = Counter()
+          secret_counts = Counter()
+          vulns = []
+          secrets = []
+
+          for res in data.get("Results", []):
+              target = res.get("Target", "-")
+              for v in res.get("Vulnerabilities", []) or []:
+                  sev = v.get("Severity", "UNKNOWN")
+                  vuln_counts[sev] += 1
+                  vulns.append((sev, target, v.get("PkgName", ""), v.get("InstalledVersion", ""), v.get("FixedVersion", "-"), v.get("VulnerabilityID", "")))
+              for s in res.get("Secrets", []) or []:
+                  sev = s.get("Severity", "UNKNOWN")
+                  secret_counts[sev] += 1
+                  secrets.append((sev, target, s.get("RuleID", ""), s.get("StartLine", 0), s.get("Title", "")))
+
+          lines = [
+              "## Trivy Security Scan (`trivy fs .`)",
+              "",
+              f"- **Total Vulnerabilities:** {sum(vuln_counts.values())} "
+              f"(CRITICAL: {vuln_counts['CRITICAL']}, HIGH: {vuln_counts['HIGH']}, MEDIUM: {vuln_counts['MEDIUM']}, LOW: {vuln_counts['LOW']})",
+              f"- **Total Secrets Detected:** {sum(secret_counts.values())} "
+              f"(CRITICAL: {secret_counts['CRITICAL']}, HIGH: {secret_counts['HIGH']}, MEDIUM: {secret_counts['MEDIUM']}, LOW: {secret_counts['LOW']})",
+              "",
+          ]
+
+          if vulns:
+              lines += ["### Top Vulnerabilities", "| Severity | Target | Package | Installed | Fixed | CVE |", "|---|---|---|---|---|---|"]
+              order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}
+              for item in sorted(vulns, key=lambda x: order.get(x[0], 9))[:20]:
+                  lines.append(f"| {item[0]} | `{item[1]}` | `{item[2]}` | `{item[3]}` | `{item[4]}` | {item[5]} |")
+              lines.append("")
+
+          if secrets:
+              lines += ["### Secret Findings", "| Severity | File | Line | Rule | Title |", "|---|---|---|---|---|"]
+              for item in secrets[:20]:
+                  lines.append(f"| {item[0]} | `{item[1]}` | {item[3]} | `{item[2]}` | {item[4]} |")
+              lines.append("")
+
+          with open(summary_path, "a", encoding="utf-8") as out:
+              out.write("\n".join(lines) + "\n")
+
+          print(f"Vulnerabilities: {dict(vuln_counts)}")
+          print(f"Secrets: {dict(secret_counts)}")
+          PY
+
+      - name: Upload Trivy JSON report
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-security-report
+          path: trivy-results.json
+          retention-days: 30
