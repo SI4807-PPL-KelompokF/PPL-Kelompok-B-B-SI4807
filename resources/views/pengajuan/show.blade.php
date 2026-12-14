@@ -36,6 +36,8 @@
                             <span class="tu-chip tu-chip--mint text-xs">Selesai &amp; LHU Terbit</span>
                         @elseif ($tiket->isDitolak())
                             <span class="tu-chip bg-red-100 text-red-800 border-red-300 text-xs">Pengajuan Ditolak</span>
+                        @elseif ($tiket->isDibatalkan())
+                            <span dusk="header-badge-dibatalkan" class="tu-chip bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-700 text-xs">Pengajuan Dibatalkan</span>
                         @elseif ($tiket->status === 'Sedang Diuji')
                             <span class="tu-chip lu-chip--flame text-xs">Sedang Diuji di Lab</span>
                         @elseif ($tiket->status === 'Dalam Antrean')

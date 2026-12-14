@@ -187,6 +187,9 @@
                                                     </div>
                                                 </div>
                                             </div>
+                                        @elseif ($tiket->isDibatalkan())
+                                            <span dusk="badge-status-dibatalkan-{{ $tiket->nomor_tiket }}"
+                                                  class="tu-chip whitespace-nowrap bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-700">Dibatalkan</span>
                                         @else
                                             <span class="tu-chip tu-chip--cream whitespace-nowrap">Menunggu Verifikasi</span>
                                         @endif
