@@ -1,0 +1,83 @@
+name: Code Smell Explorer
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  code-smell-analysis:
+    name: Code Smell & OO Metrics Analysis
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Code Smell Explorer analyzer
+        run: |
+          python3 tools/code-smell-explorer/analyzer/build.py
+
+      - name: Verify generated JS outputs & write Job Summary
+        run: |
+          python3 - <<'PY'
+          import json, os
+
+          for fname in ("tools/code-smell-explorer/data.js", "tools/code-smell-explorer/sources.js"):
+              if not os.path.isfile(fname) or os.path.getsize(fname) == 0:
+                  raise SystemExit(f"Missing or empty generated file: {fname}")
+
+          raw = open("tools/code-smell-explorer/data.js", encoding="utf-8").read().strip()
+          if raw.startswith("window.ANALYSIS = "):
+              raw = raw[len("window.ANALYSIS = "):]
+          if raw.endswith(";"):
+              raw = raw[:-1]
+          data = json.loads(raw)
+
+          classes = data.get("classes", [])
+          findings = data.get("findings", [])
+          total_sloc = sum(c.get("sloc", 0) for c in classes)
+
+          prio = {str(i): 0 for i in range(1, 6)}
+          for f in findings:
+              p = str(f.get("priority", 5))
+              prio[p] = prio.get(p, 0) + 1
+
+          top_classes = sorted(classes, key=lambda c: (-c.get("risk", 0), c.get("worst", 6)))[:10]
+
+          lines = [
+              "## Code Smell Explorer Summary (`app/`)",
+              "",
+              f"- **Classes Analysed:** {len(classes)}",
+              f"- **Total SLOC:** {total_sloc}",
+              f"- **Total Findings:** {len(findings)} (P1: {prio['1']}, P2: {prio['2']}, P3: {prio['3']}, P4: {prio['4']}, P5: {prio['5']})",
+              "",
+              "### Top 10 Risk Classes",
+              "| Class | Risk | Worst Priority | SLOC | WMC | CBO | Duplication |",
+              "|---|---:|---:|---:|---:|---:|---:|",
+          ]
+          for c in top_classes:
+              lines.append(
+                  f"| `{c.get('fqcn')}` | {c.get('risk')} | P{c.get('worst')} | {c.get('sloc')} | {c.get('wmc')} | {c.get('cbo')} | {c.get('dup_pct')}% |"
+              )
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload Code Smell Explorer site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-smell-explorer-${{ github.sha }}
+          path: tools/code-smell-explorer
+          retention-days: 30
