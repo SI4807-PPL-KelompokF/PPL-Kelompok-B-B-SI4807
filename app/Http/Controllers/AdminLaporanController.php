@@ -193,7 +193,6 @@ class AdminLaporanController extends Controller
     {
         $query = TiketPengujian::query()
             ->with([
-                'pemohon:id,name,nama_lengkap,nim_nip,fakultas',
                 'mesinLab:id,nama_mesin,laboratorium',
             ]);
 

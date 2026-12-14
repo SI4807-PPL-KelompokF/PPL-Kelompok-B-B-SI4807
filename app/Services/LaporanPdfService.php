@@ -90,9 +90,9 @@ class LaporanPdfService
 
                 $submittedAt = $tiket->submitted_at ?? $tiket->created_at;
                 $submittedStr = $submittedAt ? $submittedAt->format('d/m/y H:i') : '-';
-                $namaPemohon = $tiket->nama_pemohon ?: ($tiket->pemohon ? $tiket->pemohon->displayName() : '-');
-                $nimNip = $tiket->nim_nip ?: ($tiket->pemohon ? $tiket->pemohon->nim_nip : '-');
-                $fakultas = $tiket->fakultas ?: ($tiket->pemohon ? $tiket->pemohon->fakultas : '-');
+                $namaPemohon = $tiket->nama_pemohon ?: '-';
+                $nimNip = $tiket->nim_nip ?: '-';
+                $fakultas = $tiket->fakultas ?: '-';
                 $instrumen = $tiket->instrumen ?: ($tiket->mesinLab ? $tiket->mesinLab->nama_mesin : '-');
 
                 $values = [

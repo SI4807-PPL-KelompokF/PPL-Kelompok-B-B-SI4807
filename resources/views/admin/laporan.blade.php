@@ -191,9 +191,9 @@
                         @forelse ($tikets as $tiket)
                             @php
                                 $submittedAt = $tiket->submitted_at ?? $tiket->created_at;
-                                $namaPemohon = $tiket->nama_pemohon ?: ($tiket->pemohon ? $tiket->pemohon->displayName() : '-');
-                                $nimNip = $tiket->nim_nip ?: ($tiket->pemohon ? $tiket->pemohon->nim_nip : null);
-                                $fakultas = $tiket->fakultas ?: ($tiket->pemohon ? $tiket->pemohon->fakultas : null);
+                                $namaPemohon = $tiket->nama_pemohon ?: '-';
+                                $nimNip = $tiket->nim_nip ?: null;
+                                $fakultas = $tiket->fakultas ?: null;
                                 $instrumen = $tiket->instrumen ?: ($tiket->mesinLab ? $tiket->mesinLab->nama_mesin : '-');
                             @endphp
                             <tr class="lu-row no-anim" dusk="laporan-row-{{ $tiket->nomor_tiket }}">

@@ -124,9 +124,9 @@ class LaporanExcelService
             foreach ($tikets as $idx => $tiket) {
                 $styleId = ($idx % 2 === 1) ? 5 : 4;
                 $submittedDate = $this->resolveSubmittedAt($tiket);
-                $namaPemohon = $tiket->nama_pemohon ?: ($tiket->pemohon ? $tiket->pemohon->displayName() : '-');
-                $nimNip = $tiket->nim_nip ?: ($tiket->pemohon ? $tiket->pemohon->nim_nip : '-');
-                $fakultas = $tiket->fakultas ?: ($tiket->pemohon ? $tiket->pemohon->fakultas : '-');
+                $namaPemohon = $tiket->nama_pemohon ?: '-';
+                $nimNip = $tiket->nim_nip ?: '-';
+                $fakultas = $tiket->fakultas ?: '-';
                 $instrumen = $tiket->instrumen ?: ($tiket->mesinLab ? $tiket->mesinLab->nama_mesin : '-');
 
                 $cells = [
