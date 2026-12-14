@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminAuditTrailController;
 use App\Http\Controllers\AdminFakultasProdiController;
+use App\Http\Controllers\AdminLaporanController;
 use App\Http\Controllers\AdminMesinLabController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\Auth\PasswordChangeController;
@@ -163,6 +164,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 
     // PBI-15: Rekam Jejak Audit Trail Sistem
     Route::get('/audit-trail', [AdminAuditTrailController::class, 'index'])->name('audit-trail.index');
+
+    // PBI-18 (SPK-18): Laporan Riwayat Pengujian & Ekspor Excel/PDF
+    Route::get('/laporan', [AdminLaporanController::class, 'index'])->name('laporan.index');
+    Route::get('/laporan/export-excel', [AdminLaporanController::class, 'exportExcel'])->name('laporan.export-excel');
+    Route::get('/laporan/export-pdf', [AdminLaporanController::class, 'exportPdf'])->name('laporan.export-pdf');
 
     // Manajemen Pengguna Civitas Akademika
     Route::get('/pengguna', [AdminUserController::class, 'index'])->name('users.index');
