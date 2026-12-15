@@ -68,6 +68,152 @@
             </div>
         </section>
 
+        <!-- Quick Scan Barcode (SPK-28) -->
+        @php
+            $scanTerm = $scan ?? '';
+        @endphp
+        <section class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-5 sm:p-6 space-y-4" aria-labelledby="quick-scan-heading" dusk="section-quick-scan">
+            <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+                <div class="space-y-1">
+                    <p class="tu-eyebrow text-racing-red dark:text-red-400">Quick Scan Barcode Code128</p>
+                    <h2 id="quick-scan-heading" class="text-base font-bold tracking-tight text-gray-950 dark:text-white">
+                        Scan atau Cari Tiket Cepat
+                    </h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                        Arahkan pemindai barcode USB pada kolom di bawah atau ketik nomor tiket lalu tekan Enter untuk membuka detail verifikasi maupun konfirmasi pengambilan sisa spesimen.
+                    </p>
+                </div>
+
+                <form method="GET"
+                      action="{{ route('laboran.antrean.index') }}"
+                      id="form-quick-scan"
+                      dusk="form-quick-scan"
+                      class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+                    <div class="relative sm:w-80">
+                        <label for="quick-scan-input" class="sr-only">Scan / Ketik Nomor Tiket</label>
+                        <svg class="pointer-events-none absolute left-3 top-[11px] h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m3-8v8m4-8v8m3-8v8" />
+                        </svg>
+                        <input id="quick-scan-input"
+                               name="scan"
+                               type="text"
+                               value="{{ $scanTerm }}"
+                               dusk="input-quick-scan"
+                               autofocus
+                               autocomplete="off"
+                               placeholder="Scan / Ketik Nomor Tiket"
+                               aria-label="Scan / Ketik Nomor Tiket"
+                               class="tu-input !py-2 !pl-9 !text-sm tu-mono">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="submit" dusk="btn-quick-scan-submit" class="tu-btn tu-btn--sm whitespace-nowrap">
+                            <span>Cari Tiket</span>
+                            <span class="arr" aria-hidden="true">&rarr;</span>
+                        </button>
+                        @if ($scanTerm !== '')
+                            <a href="{{ route('laboran.antrean.index') }}"
+                               dusk="btn-quick-scan-reset"
+                               class="tu-btn tu-btn--ghost tu-btn--sm whitespace-nowrap">
+                                <span>Bersihkan</span>
+                            </a>
+                        @endif
+                    </div>
+                </form>
+            </div>
+
+            @if ($scanTerm !== '')
+                <div class="pt-4 border-t border-gray-100 dark:border-gray-800" dusk="panel-hasil-scan">
+                    @if (!empty($scannedTicket))
+                        @php
+                            $scanStatusChip = 'tu-chip--cream';
+                            if ($scannedTicket->status === \App\Models\TiketPengujian::STATUS_SELESAI) {
+                                $scanStatusChip = 'tu-chip--mint';
+                            } elseif ($scannedTicket->status === \App\Models\TiketPengujian::STATUS_SEDANG_DIUJI) {
+                                $scanStatusChip = 'lu-chip--flame';
+                            } elseif ($scannedTicket->status === \App\Models\TiketPengujian::STATUS_DALAM_ANTREAN) {
+                                $scanStatusChip = 'tu-chip--jasmine';
+                            } elseif ($scannedTicket->status === \App\Models\TiketPengujian::STATUS_DITOLAK) {
+                                $scanStatusChip = 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300 border-red-200 dark:border-red-800/60';
+                            }
+                        @endphp
+                        <div dusk="scan-result-card"
+                             class="rounded border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                            <div class="space-y-1.5 min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="tu-mono text-sm font-extrabold text-gray-950 dark:text-white" dusk="scan-result-nomor">
+                                        {{ $scannedTicket->nomor_tiket }}
+                                    </span>
+                                    <span class="tu-chip {{ $scanStatusChip }}" dusk="scan-result-status">
+                                        {{ $scannedTicket->status }}
+                                    </span>
+                                    @if ($scannedTicket->jenis_sampel === 'fisik')
+                                        <span class="tu-chip tu-chip--cream">Spesimen Fisik</span>
+                                        @if ($scannedTicket->isSpecimenReturned())
+                                            <span class="tu-chip tu-chip--mint" dusk="scan-result-specimen-status">Sisa Spesimen Sudah Diambil</span>
+                                        @elseif ($scannedTicket->isCompleted())
+                                            <span class="tu-chip tu-chip--jasmine" dusk="scan-result-specimen-status">Siap Konfirmasi Pengambilan</span>
+                                        @endif
+                                    @else
+                                        <span class="tu-chip tu-chip--mint">Berkas Digital</span>
+                                    @endif
+                                </div>
+                                <p class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                    {{ $scannedTicket->nama_sampel }} &middot; {{ $scannedTicket->instrumen }}
+                                </p>
+                                <p class="text-xs text-gray-600 dark:text-gray-300">
+                                    Pemohon: <strong class="font-semibold">{{ $scannedTicket->nama_pemohon }}</strong> ({{ $scannedTicket->nim_nip }}) &middot; {{ $scannedTicket->laboratorium }}
+                                </p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <a href="{{ route('pengajuan.show', $scannedTicket->nomor_tiket) }}"
+                                   dusk="btn-scan-buka-tiket"
+                                   class="tu-btn tu-btn--sm">
+                                    <span>
+                                        {{ $scannedTicket->canConfirmSpecimenReturn() ? 'Buka Tiket & Konfirmasi Pengambilan' : 'Buka Detail Tiket' }}
+                                    </span>
+                                    <span class="arr" aria-hidden="true">&rarr;</span>
+                                </a>
+                            </div>
+                        </div>
+                    @elseif (isset($scanMatches) && $scanMatches->isNotEmpty())
+                        <div class="space-y-2" dusk="scan-matches-list">
+                            <p class="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                Ditemukan {{ $scanMatches->count() }} tiket cocok untuk "<span class="tu-mono">{{ $scanTerm }}</span>":
+                            </p>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                                @foreach ($scanMatches as $match)
+                                    <div class="rounded border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/60 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <p class="tu-mono text-xs font-bold text-racing-red dark:text-red-400">{{ $match->nomor_tiket }}</p>
+                                            <p class="text-xs text-gray-800 dark:text-gray-200 truncate">{{ $match->nama_sampel }} &middot; {{ $match->status }}</p>
+                                        </div>
+                                        <a href="{{ route('pengajuan.show', $match->nomor_tiket) }}"
+                                           dusk="btn-scan-match-{{ $match->nomor_tiket }}"
+                                           class="tu-btn tu-btn--ghost tu-btn--sm !py-1 !px-2.5 text-xs shrink-0">
+                                            <span>Buka</span>
+                                        </a>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @else
+                        <div dusk="scan-not-found"
+                             class="rounded border border-red-200 dark:border-red-900/60 bg-red-50/60 dark:bg-red-950/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <div>
+                                <p class="text-xs font-bold text-red-900 dark:text-red-300">
+                                    Tiket dengan nomor atau token "{{ $scanTerm }}" tidak ditemukan.
+                                </p>
+                                <p class="text-[11px] text-red-700 dark:text-red-400 mt-0.5">
+                                    Pastikan pemindai barcode Code128 membaca nomor tiket dengan utuh atau ketik ulang nomor tiket yang benar.
+                                </p>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            @endif
+        </section>
+
         <!-- Queue Table -->
         <section class="bg-white border border-gray-200" aria-labelledby="antrean-heading">
             @php
@@ -579,6 +725,44 @@
                 openRejectModal(failedTrigger, true);
             }
         @endif
+
+        var scanForm = document.getElementById('form-quick-scan');
+        var scanInput = document.getElementById('quick-scan-input');
+
+        if (scanForm && scanInput) {
+            scanForm.addEventListener('submit', function (event) {
+                var cleaned = scanInput.value.trim();
+                scanInput.value = cleaned;
+                if (cleaned === '') {
+                    event.preventDefault();
+                    scanInput.focus();
+                }
+            });
+
+            scanInput.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    var cleaned = scanInput.value.trim();
+                    scanInput.value = cleaned;
+                    if (cleaned === '') {
+                        event.preventDefault();
+                        return;
+                    }
+                    event.preventDefault();
+                    scanForm.submit();
+                }
+            });
+
+            document.addEventListener('keydown', function (event) {
+                if (event.key === '/' && modal.classList.contains('hidden')) {
+                    var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : '';
+                    if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
+                        event.preventDefault();
+                        scanInput.focus();
+                        scanInput.select();
+                    }
+                }
+            });
+        }
     })();
 </script>
 @endsection

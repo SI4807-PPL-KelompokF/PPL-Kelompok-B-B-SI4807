@@ -73,6 +73,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/pengajuan/{nomorTiket}', [PengajuanUjiController::class, 'show'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('pengajuan.show');
+    // SPK-25: Edit & Pembatalan Pengajuan Pemohon (Status Menunggu Verifikasi)
+    Route::get('/pengajuan/{nomorTiket}/edit', [PengajuanUjiController::class, 'edit'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('pengajuan.edit');
+    Route::match(['put', 'patch'], '/pengajuan/{nomorTiket}', [PengajuanUjiController::class, 'update'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('pengajuan.update');
+    Route::match(['post', 'patch'], '/pengajuan/{nomorTiket}/batal', [PengajuanUjiController::class, 'cancel'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('pengajuan.cancel');
     Route::get('/pengajuan/{nomorTiket}/resi/unduh', [PengajuanUjiController::class, 'downloadResi'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('pengajuan.resi.download');
@@ -113,6 +123,9 @@ Route::prefix('laboran')->name('laboran.')->middleware(['auth', 'laboran'])->gro
     Route::match(['post', 'patch'], '/antrean/{nomorTiket}/assign-pic', [LaboranAntreanController::class, 'assignPic'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('antrean.assign-pic');
+    Route::match(['post', 'patch'], '/antrean/{nomorTiket}/konfirmasi-pengambilan', [LaboranAntreanController::class, 'konfirmasiPengambilan'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('antrean.konfirmasi-pengambilan');
 
     // PBI-13/14/15: Unggah & Revisi Dokumen Hasil Uji (LHU)
     Route::get('/pengujian', [LaboranHasilUjiController::class, 'index'])->name('pengujian.index');
