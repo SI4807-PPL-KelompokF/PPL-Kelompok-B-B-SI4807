@@ -92,6 +92,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/pengajuan/{nomorTiket}/resi/cetak', [PengajuanUjiController::class, 'printResi'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('pengajuan.resi.print');
+    Route::get('/pengajuan/{nomorTiket}/surat-pengantar/unduh', [PengajuanUjiController::class, 'downloadSuratPengantar'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('pengajuan.surat-pengantar.download');
+    Route::get('/pengajuan/{nomorTiket}/surat-pengantar/pratinjau', [PengajuanUjiController::class, 'previewSuratPengantar'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('pengajuan.surat-pengantar.preview');
     Route::get('/pengajuan/{nomorTiket}/unduh-lhu', [HomeController::class, 'downloadHasil'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('pemohon.pengujian.download');

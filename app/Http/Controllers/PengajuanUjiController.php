@@ -266,6 +266,22 @@ class PengajuanUjiController extends Controller
     }
 
     /**
+     * SPK-29: Unduh lampiran surat pengantar riset PDF secara privat & terotorisasi.
+     */
+    public function downloadSuratPengantar(string $nomorTiket)
+    {
+        return $this->serveSuratPengantar($nomorTiket, false);
+    }
+
+    /**
+     * SPK-29: Pratinjau inline lampiran surat pengantar riset PDF secara privat & terotorisasi.
+     */
+    public function previewSuratPengantar(string $nomorTiket)
+    {
+        return $this->serveSuratPengantar($nomorTiket, true);
+    }
+
+    /**
      * SPK-25: Tampilkan formulir edit pengajuan (khusus pemilik & status Menunggu Verifikasi).
      */
     public function edit(string $nomorTiket)
@@ -526,6 +542,45 @@ class PengajuanUjiController extends Controller
         return redirect()
             ->route('pengajuan.show', $tiket->nomor_tiket)
             ->with('status', "Pengajuan {$tiket->nomor_tiket} berhasil dibatalkan dan kuota instrumen telah dibebaskan.");
+    }
+
+    /**
+     * SPK-29: Sajikan surat pengantar riset PDF dari disk privat hanya untuk pemilik tiket atau Laboran.
+     */
+    private function serveSuratPengantar(string $nomorTiket, bool $inline)
+    {
+        $user = Auth::user();
+        $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)->firstOrFail();
+
+        abort_unless(
+            $user && ($user->isLaboran() || $tiket->isOwnedBy($user)),
+            403,
+            'Anda tidak memiliki izin mengakses surat pengantar riset pada tiket ini.'
+        );
+
+        $storedPath = str_replace('\\', '/', trim((string) $tiket->surat_pengantar_path));
+        if (
+            $storedPath === '' ||
+            str_contains($storedPath, '..') ||
+            !str_starts_with($storedPath, 'surat_pengantar/') ||
+            !Storage::disk('local')->exists($storedPath)
+        ) {
+            abort(404, 'Surat pengantar riset tidak ditemukan.');
+        }
+
+        $content = Storage::disk('local')->get($storedPath);
+        $downloadName = $this->sanitizeSuratPengantarName(
+            (string) ($tiket->surat_pengantar_nama ?? ''),
+            $tiket->nomor_tiket
+        );
+        $disposition = ($inline ? 'inline' : 'attachment') . '; filename="' . $downloadName . '"';
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => $disposition,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
     }
 
     /**
