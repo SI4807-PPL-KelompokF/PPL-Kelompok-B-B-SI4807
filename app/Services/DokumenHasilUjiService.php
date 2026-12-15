@@ -251,85 +251,24 @@ class DokumenHasilUjiService
     public function buildTicketsPayload(?Collection $tiketList): array
     {
         if ($tiketList && $tiketList->isNotEmpty()) {
-            return $tiketList->map(function (TiketPengujian $tiket) {
-                return $tiket->toQueuePayload();
-            })->values()->all();
+            return $tiketList->map(fn (TiketPengujian $tiket) => $tiket->toQueuePayload())
+                ->values()
+                ->all();
         }
 
-        return [
-            [
-                'id' => 'TLY-20261015-089',
-                'name' => 'Rizky Aditya Pratama',
-                'prodi' => 'S1 Teknik Elektro · FTE',
-                'machine' => 'Spektrofotometer UV-Vis',
-                'status' => 'testing',
-                'upload_url' => route('laboran.pengujian.upload', 'TLY-20261015-089'),
-                'download_url' => route('laboran.pengujian.download', 'TLY-20261015-089'),
-                'file' => null,
+        return array_map(
+            fn (array $row): array => [
+                'id' => $row['nomor_tiket'],
+                'name' => $row['nama_pemohon'],
+                'prodi' => $row['fakultas'],
+                'machine' => $row['instrumen'],
+                'status' => $row['ui_status'],
+                'upload_url' => route('laboran.pengujian.upload', $row['nomor_tiket']),
+                'download_url' => route('laboran.pengujian.download', $row['nomor_tiket']),
+                'file' => $row['ui_file'],
             ],
-            [
-                'id' => 'TLY-20261015-092',
-                'name' => 'Dr. Maya Lestari, M.T.',
-                'prodi' => 'Dosen · Fak. Rekayasa Industri',
-                'machine' => 'Universal Testing Machine',
-                'status' => 'testing',
-                'upload_url' => route('laboran.pengujian.upload', 'TLY-20261015-092'),
-                'download_url' => route('laboran.pengujian.download', 'TLY-20261015-092'),
-                'file' => null,
-            ],
-            [
-                'id' => 'TLY-20261014-071',
-                'name' => 'Nadia Putri Anjani',
-                'prodi' => 'S2 Informatika · FIF',
-                'machine' => 'Analyzer Spektrum RF',
-                'status' => 'testing',
-                'upload_url' => route('laboran.pengujian.upload', 'TLY-20261014-071'),
-                'download_url' => route('laboran.pengujian.download', 'TLY-20261014-071'),
-                'file' => null,
-            ],
-            [
-                'id' => 'TLY-20261016-101',
-                'name' => 'Salsabila Rahma',
-                'prodi' => 'S1 Teknik Telekomunikasi · FTE',
-                'machine' => 'Lab Antena & Propagasi',
-                'status' => 'testing',
-                'upload_url' => route('laboran.pengujian.upload', 'TLY-20261016-101'),
-                'download_url' => route('laboran.pengujian.download', 'TLY-20261016-101'),
-                'file' => null,
-            ],
-            [
-                'id' => 'TLY-20261013-054',
-                'name' => 'Fajar Maulana',
-                'prodi' => 'S1 Teknik Fisika · FTE',
-                'machine' => 'XRD Diffractometer',
-                'status' => 'done',
-                'upload_url' => route('laboran.pengujian.upload', 'TLY-20261013-054'),
-                'download_url' => route('laboran.pengujian.download', 'TLY-20261013-054'),
-                'file' => [
-                    'name' => 'LHU-TLY-20261013-054.pdf',
-                    'size' => (int) round(1.8 * 1048576),
-                    'at' => '14 Okt 2026, 09:12',
-                    'by' => 'Budi Santoso',
-                    'v' => 1,
-                ],
-            ],
-            [
-                'id' => 'TLY-20261012-038',
-                'name' => 'Prof. Hendra Gunawan',
-                'prodi' => 'Dosen · Fak. Ilmu Terapan',
-                'machine' => 'Spektrometer FTIR',
-                'status' => 'done',
-                'upload_url' => route('laboran.pengujian.upload', 'TLY-20261012-038'),
-                'download_url' => route('laboran.pengujian.download', 'TLY-20261012-038'),
-                'file' => [
-                    'name' => 'LHU-TLY-20261012-038.xlsx',
-                    'size' => (int) round(0.9 * 1048576),
-                    'at' => '13 Okt 2026, 15:30',
-                    'by' => 'Budi Santoso',
-                    'v' => 2,
-                ],
-            ],
-        ];
+            config('lhu_seed.tickets', [])
+        );
     }
 
     /**
@@ -338,37 +277,12 @@ class DokumenHasilUjiService
     public function buildAuditPayload(?Collection $auditTrails): array
     {
         if ($auditTrails && $auditTrails->isNotEmpty()) {
-            return $auditTrails->map(function (AuditTrail $audit) {
-                return $audit->toTimelinePayload();
-            })->values()->all();
+            return $auditTrails->map(fn (AuditTrail $audit) => $audit->toTimelinePayload())
+                ->values()
+                ->all();
         }
 
-        return [
-            [
-                'id' => 'AUD-2026-0412',
-                'type' => 'upload',
-                'at' => '14 Okt 2026, 09:12',
-                'ticket' => 'TLY-20261013-054',
-                'detail' => 'LHU-TLY-20261013-054.pdf',
-                'actor' => 'Budi Santoso',
-            ],
-            [
-                'id' => 'AUD-2026-0405',
-                'type' => 'revisi',
-                'at' => '13 Okt 2026, 15:30',
-                'ticket' => 'TLY-20261012-038',
-                'detail' => 'LHU-TLY-20261012-038.xlsx (v2)',
-                'actor' => 'Budi Santoso',
-            ],
-            [
-                'id' => 'AUD-2026-0391',
-                'type' => 'upload',
-                'at' => '12 Okt 2026, 11:05',
-                'ticket' => 'TLY-20261012-038',
-                'detail' => 'LHU-TLY-20261012-038.xlsx (v1)',
-                'actor' => 'Sari Wulandari',
-            ],
-        ];
+        return config('lhu_seed.fallback_audits', []);
     }
 
     public static function privateStorageFullPath(string $relativePath): string
