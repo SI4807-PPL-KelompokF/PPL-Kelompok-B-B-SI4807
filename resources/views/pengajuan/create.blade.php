@@ -71,7 +71,7 @@
                 : [];
         @endphp
 
-        <form action="{{ route('pengajuan.store') }}" method="POST" id="formPengajuanUji" class="space-y-8" novalidate>
+        <form action="{{ route('pengajuan.store') }}" method="POST" enctype="multipart/form-data" id="formPengajuanUji" class="space-y-8" novalidate>
             @csrf
 
             <!-- Section 1: Identitas Akademik Pemohon -->
@@ -316,6 +316,33 @@
                             <p class="tu-error">{{ $message }}</p>
                         @enderror
                     </div>
+
+                    <div class="pt-4 border-t border-gray-200 dark:border-gray-700" dusk="field-surat-pengantar">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <label for="surat_pengantar" class="tu-label mb-0">
+                                Surat Pengantar Riset
+                                <span class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
+                                    Opsional
+                                </span>
+                            </label>
+                            <span class="text-xs font-medium text-gray-500 dark:text-gray-400">PDF &middot; Maks. 2 MB</span>
+                        </div>
+                        <div class="rounded-lg border border-dashed border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-4">
+                            <input type="file"
+                                   id="surat_pengantar"
+                                   name="surat_pengantar"
+                                   accept="application/pdf,.pdf"
+                                   dusk="input-surat-pengantar"
+                                   class="block w-full text-sm text-gray-700 dark:text-gray-200 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-racing-red file:text-white hover:file:bg-tiger-flame cursor-pointer @error('surat_pengantar') border-racing-red @enderror">
+                            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                                Unggah surat pengantar riset dalam format PDF (maksimal 2 MB). Dokumen disimpan secara privat dan hanya dapat diakses oleh Anda dan Laboran.
+                            </p>
+                            <p id="surat_pengantar_info" class="hidden mt-2 text-xs font-medium text-gray-700 dark:text-gray-300" dusk="info-surat-pengantar"></p>
+                        </div>
+                        @error('surat_pengantar')
+                            <p class="tu-error">{{ $message }}</p>
+                        @enderror
+                    </div>
                 </div>
             </section>
 
@@ -480,11 +507,43 @@
         }
     }
 
+    function updateSuratPengantarInfo() {
+        const input = document.getElementById('surat_pengantar');
+        const infoEl = document.getElementById('surat_pengantar_info');
+        if (!input || !infoEl) return;
+
+        if (!input.files || input.files.length === 0) {
+            infoEl.textContent = '';
+            infoEl.classList.add('hidden');
+            return;
+        }
+
+        const file = input.files[0];
+        const sizeKb = Math.max(1, Math.round(file.size / 1024));
+        const isOverLimit = file.size > 2 * 1024 * 1024;
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
+        infoEl.classList.remove('hidden', 'text-red-600', 'dark:text-red-400', 'text-gray-700', 'dark:text-gray-300');
+        if (!isPdf || isOverLimit) {
+            infoEl.classList.add('text-red-600', 'dark:text-red-400');
+            infoEl.textContent = !isPdf
+                ? `File "${file.name}" bukan PDF. Pilih file berformat .pdf.`
+                : `Ukuran file "${file.name}" (${sizeKb} KB) melebihi batas maksimal 2 MB.`;
+        } else {
+            infoEl.classList.add('text-gray-700', 'dark:text-gray-300');
+            infoEl.textContent = `File siap diunggah: ${file.name} (${sizeKb} KB)`;
+        }
+    }
+
     // Inisialisasi awal saat halaman dimuat
     document.addEventListener('DOMContentLoaded', function () {
         updateProdiOptions();
         onMesinSelected();
         toggleJenisSampel();
+        const suratInput = document.getElementById('surat_pengantar');
+        if (suratInput) {
+            suratInput.addEventListener('change', updateSuratPengantarInfo);
+        }
     });
 </script>
 @endsection

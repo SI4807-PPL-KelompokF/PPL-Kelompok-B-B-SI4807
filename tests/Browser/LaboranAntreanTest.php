@@ -276,4 +276,158 @@ class LaboranAntreanTest extends DuskTestCase
             $tiketLain->delete();
         }
     }
+
+    /**
+     * Pengujian Dusk SPK-12:
+     * Laboran menolak pengajuan sampel dengan alasan wajib isi melalui modal,
+     * status berubah menjadi Ditolak, AuditTrail tercatat, dan Pemohon melihat
+     * alasan penolakan pada halaman /home serta detail tiket di Light & Dark Mode.
+     */
+    public function testLaboranCanRejectSampleWithReasonAndPemohonSeesReasonOnHome(): void
+    {
+        $laboran = User::updateOrCreate(
+            ['email' => 'galuh.spk12.dusk@telkomuniversity.ac.id'],
+            [
+                'name' => 'Galuh Dusk Rejector',
+                'nama_lengkap' => 'Galuh Dusk Rejector',
+                'password' => Hash::make('Telyuji#2026'),
+                'role' => User::ROLE_LABORAN,
+            ]
+        );
+
+        $pemohon = User::updateOrCreate(
+            ['email' => 'pemohon.spk12.dusk@student.telkomuniversity.ac.id'],
+            [
+                'name' => 'Pemohon Dusk SPK-12',
+                'nama_lengkap' => 'Pemohon Dusk SPK-12',
+                'nomor_induk' => '102022400912',
+                'password' => Hash::make('Telyuji#2026'),
+                'role' => User::ROLE_PEMOHON,
+            ]
+        );
+
+        $tiket = TiketPengujian::updateOrCreate(
+            ['nomor_tiket' => 'TLY-TEST-SPK12-0001'],
+            [
+                'user_id' => $pemohon->id,
+                'nama_pemohon' => $pemohon->displayName(),
+                'nim_nip' => $pemohon->nomor_induk,
+                'fakultas' => 'Fakultas Rekayasa Industri (FRI)',
+                'prodi' => 'S1 Sistem Informasi',
+                'nama_sampel' => 'Sampel Dusk Penolakan SPK-12',
+                'deskripsi_sampel' => 'Pengujian alur penolakan sampel dan alasan wajib isi via Dusk',
+                'tujuan_pengujian' => 'Validasi penolakan sampel SPK-12',
+                'jenis_sampel' => 'fisik',
+                'instrumen' => 'Spektrofotometer UV-Vis',
+                'laboratorium' => 'Lab Material Maju',
+                'status' => TiketPengujian::STATUS_MENUNGGU,
+                'alasan_penolakan' => null,
+                'rejected_at' => null,
+                'tanggal_uji' => now()->toDateString(),
+                'submitted_at' => now(),
+            ]
+        );
+
+        $alasan = 'Vial sampel retak dan label identitas sampel tidak terbaca.';
+
+        try {
+            $this->browse(function (Browser $browser) use ($laboran, $pemohon, $tiket, $alasan) {
+                $browser->driver->manage()->deleteAllCookies();
+
+                // 1. Login sebagai Laboran dan buka antrean
+                $browser->loginAs($laboran)
+                    ->visit('/laboran/antrean')
+                    ->waitForText('Antrean Pengujian', 15)
+                    ->assertPathIs('/laboran/antrean')
+                    ->assertSee($tiket->nomor_tiket)
+                    ->assertPresent("@btn-tolak-{$tiket->nomor_tiket}");
+
+                // 2. Buka modal penolakan dan verifikasi alasan wajib diisi
+                $browser->script("document.querySelector('[dusk=\"btn-tolak-{$tiket->nomor_tiket}\"]').scrollIntoView({behavior: 'instant', block: 'center'});");
+                $browser->pause(150)
+                    ->click("@btn-tolak-{$tiket->nomor_tiket}")
+                    ->waitFor('@modal-tolak-sampel', 10)
+                    ->assertVisible('@modal-tolak-sampel')
+                    ->assertVisible('@input-alasan-penolakan')
+                    ->assertAttribute('@input-alasan-penolakan', 'required', 'true');
+
+                // Coba submit dengan spasi kosong -> ditahan validasi klien dan status tetap Menunggu Verifikasi
+                $browser->type('@input-alasan-penolakan', '   ')
+                    ->click('@btn-konfirmasi-tolak')
+                    ->pause(200)
+                    ->assertVisible('@modal-tolak-sampel');
+
+                $this->assertSame(TiketPengujian::STATUS_MENUNGGU, $tiket->fresh()->status);
+
+                // 3. Tutup modal, aktifkan Dark Mode, lalu buka kembali modal untuk memastikan tampil baik di Dark Mode
+                $browser->click('@btn-batal-tolak')
+                    ->waitUntilMissing('@modal-tolak-sampel', 10)
+                    ->script("window.scrollTo({top: 0, behavior: 'instant'});");
+                $browser->pause(150)
+                    ->click('@theme-toggle')
+                    ->pause(150);
+                $isDark = $browser->script("return document.documentElement.classList.contains('dark');")[0] ?? false;
+                $this->assertTrue($isDark, 'Dark mode harus aktif saat tombol tema diklik.');
+
+                $browser->script("document.querySelector('[dusk=\"btn-tolak-{$tiket->nomor_tiket}\"]').scrollIntoView({behavior: 'instant', block: 'center'});");
+                $browser->pause(150)
+                    ->click("@btn-tolak-{$tiket->nomor_tiket}")
+                    ->waitFor('@modal-tolak-sampel', 10)
+                    ->assertVisible('@modal-tolak-sampel');
+
+                // 4. Isi alasan valid lalu konfirmasi penolakan (dalam Dark Mode), lalu kembalikan ke Light Mode
+                $browser->clear('@input-alasan-penolakan')
+                    ->type('@input-alasan-penolakan', $alasan)
+                    ->click('@btn-konfirmasi-tolak')
+                    ->waitFor('@antrean-status-alert', 15)
+                    ->assertSeeIn('@antrean-status-alert', "Pengajuan tiket {$tiket->nomor_tiket} berhasil ditolak.")
+                    ->assertMissing("@row-antrean-{$tiket->nomor_tiket}");
+
+                $browser->script("window.scrollTo({top: 0, behavior: 'instant'});");
+                $browser->pause(150)
+                    ->click('@theme-toggle')
+                    ->pause(150);
+
+                $tiket->refresh();
+                $this->assertSame(TiketPengujian::STATUS_DITOLAK, $tiket->status);
+                $this->assertSame($alasan, $tiket->alasan_penolakan);
+                $this->assertNotNull($tiket->rejected_at);
+
+                $this->assertDatabaseHas('audit_trails', [
+                    'tiket_pengujian_id' => $tiket->id,
+                    'aksi' => AuditTrail::AKSI_TOLAK_SAMPEL,
+                    'status_lama' => TiketPengujian::STATUS_MENUNGGU,
+                    'status_baru' => TiketPengujian::STATUS_DITOLAK,
+                ]);
+
+                // 5. Login sebagai Pemohon dan verifikasi alasan penolakan tampil di /home (Light & Dark Mode)
+                $browser->driver->manage()->deleteAllCookies();
+                $browser->loginAs($pemohon)
+                    ->visit('/home')
+                    ->waitForText('Daftar Pengujian Sampel Terkini', 15)
+                    ->assertPresent("@row-tiket-{$tiket->nomor_tiket}")
+                    ->assertSeeIn("@row-tiket-{$tiket->nomor_tiket}", 'Ditolak')
+                    ->assertVisible("@alasan-penolakan-{$tiket->nomor_tiket}")
+                    ->assertSeeIn("@alasan-penolakan-{$tiket->nomor_tiket}", $alasan)
+                    ->assertDisabled("@download-lhu-disabled-{$tiket->nomor_tiket}");
+
+                $browser->click('@theme-toggle')
+                    ->pause(150);
+                $isPemohonDark = $browser->script("return document.documentElement.classList.contains('dark');")[0] ?? false;
+                $this->assertTrue($isPemohonDark, 'Dark mode pada halaman /home Pemohon harus aktif.');
+                $browser->assertVisible("@alasan-penolakan-{$tiket->nomor_tiket}")
+                    ->click('@theme-toggle')
+                    ->pause(150);
+
+                // 6. Halaman detail tiket Pemohon juga menampilkan banner penolakan dan alasannya
+                $browser->visit('/pengajuan/' . $tiket->nomor_tiket)
+                    ->waitForText('Pengajuan Spesimen Ditolak oleh Laboran', 15)
+                    ->assertSee($alasan);
+            });
+        } finally {
+            $pemohon->notifications()->delete();
+            AuditTrail::where('tiket_pengujian_id', $tiket->id)->delete();
+            $tiket->delete();
+        }
+    }
 }

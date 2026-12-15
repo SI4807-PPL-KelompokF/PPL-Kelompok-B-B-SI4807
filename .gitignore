@@ -21,3 +21,5 @@ yarn-error.log
 PROMPT_LOG.md
 .DS_Store
 Thumbs.db
+/tools/code-smell-explorer/data.js
+/tools/code-smell-explorer/sources.js

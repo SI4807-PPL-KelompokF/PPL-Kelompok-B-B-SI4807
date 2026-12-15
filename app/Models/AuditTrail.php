@@ -2,20 +2,25 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTiketPengujian;
 use App\Models\Concerns\FormatsByteSize;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class AuditTrail extends Model
 {
-    use FormatsByteSize, HasFactory;
+    use BelongsToTiketPengujian, FormatsByteSize, HasFactory;
 
     public const AKSI_PENGAJUAN = 'PENGAJUAN_SAMPEL_BARU';
+    public const AKSI_EDIT_PENGAJUAN = 'EDIT_PENGAJUAN';
+    public const AKSI_BATAL_PENGAJUAN = 'BATAL_PENGAJUAN';
     public const AKSI_TERIMA_FISIK = 'TERIMA_FISIK';
     public const AKSI_VERIFIKASI_DIGITAL = 'VERIFIKASI_DIGITAL';
     public const AKSI_PROSES_MESIN = 'PROSES_MESIN';
     public const AKSI_UNGGAH = 'UNGGAH_HASIL_UJI';
     public const AKSI_REVISI = 'REVISI_HASIL_UJI';
+    public const AKSI_TOLAK_SAMPEL = 'TOLAK_SAMPEL';
+    public const AKSI_PENGAMBILAN_SPESIMEN = 'PENGAMBILAN_SPESIMEN';
 
     public const LHU_ACTIONS = [
         self::AKSI_UNGGAH,
@@ -39,16 +44,6 @@ class AuditTrail extends Model
         'ip_address',
     ];
 
-    protected $casts = [
-        'ukuran_bytes' => 'integer',
-        'versi' => 'integer',
-    ];
-
-    public function tiketPengujian()
-    {
-        return $this->belongsTo(TiketPengujian::class, 'tiket_pengujian_id');
-    }
-
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -63,11 +58,15 @@ class AuditTrail extends Model
     {
         $labels = [
             self::AKSI_PENGAJUAN => 'Pengajuan Sampel Baru',
+            self::AKSI_EDIT_PENGAJUAN => 'Perubahan Pengajuan Sampel',
+            self::AKSI_BATAL_PENGAJUAN => 'Pembatalan Pengajuan Sampel',
             self::AKSI_TERIMA_FISIK => 'Penerimaan Sampel Fisik',
             self::AKSI_VERIFIKASI_DIGITAL => 'Verifikasi Berkas Digital',
             self::AKSI_PROSES_MESIN => 'Proses Pengujian Mesin',
             self::AKSI_UNGGAH => 'Unggah Hasil Uji (LHU)',
             self::AKSI_REVISI => 'Revisi Hasil Uji (LHU)',
+            self::AKSI_TOLAK_SAMPEL => 'Penolakan Pengajuan Sampel',
+            self::AKSI_PENGAMBILAN_SPESIMEN => 'Konfirmasi Pengambilan Sisa Spesimen',
         ];
 
         return $labels[$this->aksi] ?? ucwords(strtolower(str_replace('_', ' ', (string) $this->aksi)));
@@ -97,6 +96,7 @@ class AuditTrail extends Model
             TiketPengujian::STATUS_SEDANG_DIUJI,
             TiketPengujian::STATUS_SELESAI,
             TiketPengujian::STATUS_DITOLAK,
+            TiketPengujian::STATUS_DIBATALKAN,
         ];
 
         if (!empty($this->berkas_lama) && in_array($this->berkas_lama, $knownStatuses, true)) {
@@ -104,11 +104,15 @@ class AuditTrail extends Model
         }
 
         $fallbackMap = [
+            self::AKSI_EDIT_PENGAJUAN => TiketPengujian::STATUS_MENUNGGU,
+            self::AKSI_BATAL_PENGAJUAN => TiketPengujian::STATUS_MENUNGGU,
             self::AKSI_TERIMA_FISIK => TiketPengujian::STATUS_MENUNGGU,
             self::AKSI_VERIFIKASI_DIGITAL => TiketPengujian::STATUS_MENUNGGU,
             self::AKSI_PROSES_MESIN => TiketPengujian::STATUS_DALAM_ANTREAN,
             self::AKSI_UNGGAH => TiketPengujian::STATUS_SEDANG_DIUJI,
             self::AKSI_REVISI => TiketPengujian::STATUS_SELESAI,
+            self::AKSI_TOLAK_SAMPEL => TiketPengujian::STATUS_MENUNGGU,
+            self::AKSI_PENGAMBILAN_SPESIMEN => TiketPengujian::STATUS_SELESAI,
         ];
 
         return $fallbackMap[$this->aksi] ?? null;
@@ -129,6 +133,7 @@ class AuditTrail extends Model
             TiketPengujian::STATUS_SEDANG_DIUJI,
             TiketPengujian::STATUS_SELESAI,
             TiketPengujian::STATUS_DITOLAK,
+            TiketPengujian::STATUS_DIBATALKAN,
         ];
 
         if (!empty($this->berkas_baru) && in_array($this->berkas_baru, $knownStatuses, true)) {
@@ -137,11 +142,15 @@ class AuditTrail extends Model
 
         $fallbackMap = [
             self::AKSI_PENGAJUAN => TiketPengujian::STATUS_MENUNGGU,
+            self::AKSI_EDIT_PENGAJUAN => TiketPengujian::STATUS_MENUNGGU,
+            self::AKSI_BATAL_PENGAJUAN => TiketPengujian::STATUS_DIBATALKAN,
             self::AKSI_TERIMA_FISIK => TiketPengujian::STATUS_DALAM_ANTREAN,
             self::AKSI_VERIFIKASI_DIGITAL => TiketPengujian::STATUS_DALAM_ANTREAN,
             self::AKSI_PROSES_MESIN => TiketPengujian::STATUS_SEDANG_DIUJI,
             self::AKSI_UNGGAH => TiketPengujian::STATUS_SELESAI,
             self::AKSI_REVISI => TiketPengujian::STATUS_SELESAI,
+            self::AKSI_TOLAK_SAMPEL => TiketPengujian::STATUS_DITOLAK,
+            self::AKSI_PENGAMBILAN_SPESIMEN => TiketPengujian::STATUS_SELESAI,
         ];
 
         return $fallbackMap[$this->aksi] ?? ($this->tiketPengujian ? $this->tiketPengujian->status : '-');
@@ -153,10 +162,12 @@ class AuditTrail extends Model
     public static function actionsForStatusBaru(string $status): array
     {
         $map = [
-            TiketPengujian::STATUS_MENUNGGU => [self::AKSI_PENGAJUAN],
+            TiketPengujian::STATUS_MENUNGGU => [self::AKSI_PENGAJUAN, self::AKSI_EDIT_PENGAJUAN],
             TiketPengujian::STATUS_DALAM_ANTREAN => [self::AKSI_TERIMA_FISIK, self::AKSI_VERIFIKASI_DIGITAL],
             TiketPengujian::STATUS_SEDANG_DIUJI => [self::AKSI_PROSES_MESIN],
             TiketPengujian::STATUS_SELESAI => [self::AKSI_UNGGAH, self::AKSI_REVISI],
+            TiketPengujian::STATUS_DITOLAK => [self::AKSI_TOLAK_SAMPEL],
+            TiketPengujian::STATUS_DIBATALKAN => [self::AKSI_BATAL_PENGAJUAN],
         ];
 
         return $map[$status] ?? [];
@@ -176,7 +187,8 @@ class AuditTrail extends Model
             TiketPengujian::STATUS_SEDANG_DIUJI => 'lu-chip--flame',
             TiketPengujian::STATUS_DALAM_ANTREAN => 'tu-chip--jasmine',
             TiketPengujian::STATUS_MENUNGGU => 'tu-chip--cream',
-            TiketPengujian::STATUS_DITOLAK => 'bg-red-100 text-red-800 border-red-200',
+            TiketPengujian::STATUS_DITOLAK => 'bg-red-100 text-red-800 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800/70',
+            TiketPengujian::STATUS_DIBATALKAN => 'bg-gray-100 text-gray-700 border-gray-300 dark:bg-gray-800 dark:text-gray-200 dark:border-gray-700',
         ];
 
         return $classes[$status] ?? 'bg-gray-100 text-gray-700 border-gray-200';

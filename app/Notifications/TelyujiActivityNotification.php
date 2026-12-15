@@ -9,27 +9,22 @@ class TelyujiActivityNotification extends Notification
 {
     use Queueable;
 
-    private string $category;
-    private string $title;
-    private string $message;
-    private string $url;
-    private string $tone;
-    private array $meta;
+    /** @var array<string, mixed> */
+    private array $payload;
 
-    public function __construct(
-        string $category,
-        string $title,
-        string $message,
-        string $url,
-        string $tone = 'info',
-        array $meta = []
-    ) {
-        $this->category = $category;
-        $this->title = $title;
-        $this->message = $message;
-        $this->url = $url;
-        $this->tone = $tone;
-        $this->meta = $meta;
+    /**
+     * @param  array{category: string, title: string, message: string, url: string, tone?: string, meta?: array}  $payload
+     */
+    public function __construct(array $payload)
+    {
+        $this->payload = [
+            'category' => (string) ($payload['category'] ?? 'info'),
+            'title' => (string) ($payload['title'] ?? ''),
+            'message' => (string) ($payload['message'] ?? ''),
+            'url' => (string) ($payload['url'] ?? '/home'),
+            'tone' => (string) ($payload['tone'] ?? 'info'),
+            'meta' => is_array($payload['meta'] ?? null) ? $payload['meta'] : [],
+        ];
     }
 
     /**
@@ -51,13 +46,6 @@ class TelyujiActivityNotification extends Notification
      */
     public function toArray($notifiable): array
     {
-        return [
-            'category' => $this->category,
-            'title' => $this->title,
-            'message' => $this->message,
-            'url' => $this->url,
-            'tone' => $this->tone,
-            'meta' => $this->meta,
-        ];
+        return $this->payload;
     }
 }

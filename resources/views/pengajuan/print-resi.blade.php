@@ -79,9 +79,15 @@
                         RESI E-TICKET &amp; BUKTI PENDAFTARAN SPESIMEN
                     </h1>
                     <div>
-                        <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase rounded-[2px] {{ $isDigital ? 'bg-frosted-mint text-gray-900' : 'bg-jasmine text-gray-900' }}">
-                            {{ $isDigital ? 'Berkas Digital · E-Ticket' : 'Spesimen Fisik · Tempel Resi' }}
-                        </span>
+                        @if ($tiket->isDibatalkan())
+                            <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase rounded-[2px] bg-red-100 text-racing-red border border-red-200">
+                                Dibatalkan Pemohon &middot; Resi Tidak Berlaku
+                            </span>
+                        @else
+                            <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase rounded-[2px] {{ $isDigital ? 'bg-frosted-mint text-gray-900' : 'bg-jasmine text-gray-900' }}">
+                                {{ $isDigital ? 'Berkas Digital · E-Ticket' : 'Spesimen Fisik · Tempel Resi' }}
+                            </span>
+                        @endif
                     </div>
                 </div>
             </header>

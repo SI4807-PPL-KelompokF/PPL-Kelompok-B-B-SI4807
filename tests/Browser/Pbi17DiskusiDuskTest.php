@@ -81,9 +81,10 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
                 ->assertSee('Belum ada pesan');
 
                 // Kirim pesan valid
-            $browser->type('@input-diskusi-pesan', 'Halo, sampel sudah saya kirimkan ke lab.')
+            $browser->scrollIntoView('@btn-kirim-diskusi')
+                ->type('@input-diskusi-pesan', 'Halo, sampel sudah saya kirimkan ke lab.')
                 ->press('@btn-kirim-diskusi')
-                ->pause(1000);
+                ->waitUntil("return document.querySelector('[dusk=\"alert-diskusi-sukses\"]') !== null;", 10);
 
             $browser->assertPresent('@alert-diskusi-sukses')
                 ->assertScript(
@@ -162,9 +163,10 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
                 ->assertSee($pemohon->displayName())
 
                 // Laboran membalas
+                ->scrollIntoView('@btn-kirim-diskusi')
                 ->type('@input-diskusi-pesan', 'Estimasi 2 hari kerja, terima kasih.')
                 ->press('@btn-kirim-diskusi')
-                ->pause(1000);
+                ->waitUntil("return document.querySelector('[dusk=\"alert-diskusi-sukses\"]') !== null;", 10);
 
             // Pemohon melihat balasan dan notifikasi Bell Icon
             $browser->loginAs($pemohon)
@@ -205,6 +207,8 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
                 ->scrollIntoView('@btn-kirim-diskusi')
                 ->pause(200)
                 ->press('@btn-kirim-diskusi')
+                ->waitUntil("return document.querySelector('[dusk=\"error-diskusi-pesan\"]') !== null;", 10)
+                ->scrollIntoView('@section-diskusi-tiket')
                 ->assertPresent('@section-diskusi-tiket')
                 ->assertPresent('@error-diskusi-pesan')
                 ->assertScript(

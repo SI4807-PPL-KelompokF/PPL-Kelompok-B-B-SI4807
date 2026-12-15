@@ -7,6 +7,7 @@ use App\Models\Prodi;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -192,5 +193,192 @@ class Pbi01ProfilDanValidasiKtmTest extends TestCase
             ->assertStatus(200)
             ->assertSee('Ditolak')
             ->assertSee('Validasi KTM ditolak. Silakan unggah ulang foto KTM yang valid.');
+    }
+
+    public function test_admin_and_laboran_can_view_and_update_multi_role_profile_with_phone_and_optional_academic_fields(): void
+    {
+        Fakultas::seedDefaultData();
+        $prodi = Prodi::with('fakultas')->firstOrFail();
+
+        $laboran = $this->createLaboran();
+        $admin = User::factory()->create([
+            'name' => 'Administrator Telyuji',
+            'nama_lengkap' => 'Administrator Telyuji',
+            'email' => 'admin.spk33@telkomuniversity.ac.id',
+            'role' => User::ROLE_ADMIN,
+        ]);
+
+        // Cek tautan @nav-user-profile, mobile drawer, dan footer pada halaman peran masing-masing
+        $this->actingAs($laboran)
+            ->get(route('laboran.pengujian.index'))
+            ->assertOk()
+            ->assertSee('dusk="nav-user-profile"', false)
+            ->assertSee('dusk="header-role-badge"', false)
+            ->assertSee('dusk="mobile-nav-profil"', false)
+            ->assertSee('dusk="footer-nav-profil"', false)
+            ->assertSee('Profil Saya');
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('dusk="nav-user-profile"', false)
+            ->assertSee('dusk="header-role-badge"', false)
+            ->assertSee('dusk="mobile-nav-profil"', false)
+            ->assertSee('dusk="footer-nav-profil"', false)
+            ->assertSee('Profil Saya');
+
+        // Cek tampilan adaptif /profil untuk Laboran
+        $this->actingAs($laboran)
+            ->get(route('profil.show'))
+            ->assertOk()
+            ->assertSee('Profil &amp; Identitas Laboran', false)
+            ->assertSee('NIP / ID Pegawai')
+            ->assertSee('dusk="input-no-telepon"', false)
+            ->assertSee('dusk="panel-profil-laboran"', false)
+            ->assertDontSee('dusk="input-foto-identitas"', false)
+            ->assertDontSee('dusk="pill-status-validasi"', false)
+            ->assertDontSee('dusk="btn-profil-buat-pengajuan"', false)
+            ->assertDontSee('<style>', false);
+
+        // Cek tampilan adaptif /profil untuk Admin
+        $this->actingAs($admin)
+            ->get(route('profil.show'))
+            ->assertOk()
+            ->assertSee('Profil &amp; Pengaturan Akun Admin', false)
+            ->assertSee('NIP / ID Admin')
+            ->assertSee('dusk="input-no-telepon"', false)
+            ->assertSee('dusk="panel-profil-admin"', false)
+            ->assertDontSee('dusk="input-foto-identitas"', false)
+            ->assertDontSee('dusk="pill-status-validasi"', false)
+            ->assertDontSee('dusk="btn-profil-buat-pengajuan"', false)
+            ->assertDontSee('<style>', false);
+
+        // Admin dapat memperbarui profil dengan no_telepon tanpa fakultas_id & prodi_id
+        $this->actingAs($admin)
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Admin Telyuji Updated',
+                'nomor_induk' => 'ADM-202601',
+                'no_telepon' => '+62 812-3456-7890',
+                'fakultas_id' => '',
+                'prodi_id' => '',
+            ])
+            ->assertRedirect(route('profil.show'))
+            ->assertSessionHas('status', 'Profil akademik berhasil diperbarui.');
+
+        $admin->refresh();
+        $this->assertSame('Admin Telyuji Updated', $admin->nama_lengkap);
+        $this->assertSame('ADM-202601', $admin->nomor_induk);
+        $this->assertSame('+62 812-3456-7890', $admin->no_telepon);
+        $this->assertNull($admin->fakultas_id);
+        $this->assertNull($admin->prodi_id);
+
+        // Laboran gagal jika prodi_id diisi tetapi tidak sesuai fakultas_id
+        $this->actingAs($laboran)
+            ->from(route('profil.show'))
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Raka Pratama, S.T.',
+                'nomor_induk' => 'LAB-202601',
+                'no_telepon' => '081234567890',
+                'fakultas_id' => $prodi->fakultas->nama_fakultas,
+                'prodi_id' => 'Prodi Tidak Cocok',
+            ])
+            ->assertRedirect(route('profil.show'))
+            ->assertSessionHasErrors('prodi_id');
+
+        // Laboran berhasil memperbarui dengan fakultas & prodi yang sesuai
+        $this->actingAs($laboran)
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Raka Pratama, S.T.',
+                'nomor_induk' => 'LAB-202601',
+                'no_telepon' => '081234567890',
+                'fakultas_id' => $prodi->fakultas->nama_fakultas,
+                'prodi_id' => $prodi->nama_prodi,
+            ])
+            ->assertRedirect(route('profil.show'))
+            ->assertSessionHas('status');
+
+        $laboran->refresh();
+        $this->assertSame('081234567890', $laboran->no_telepon);
+        $this->assertSame($prodi->fakultas->nama_fakultas, $laboran->fakultas_id);
+        $this->assertSame($prodi->nama_prodi, $laboran->prodi_id);
+    }
+
+    public function test_profile_update_validates_no_telepon_format_and_protects_sensitive_attributes_for_non_pemohon(): void
+    {
+        Storage::fake('public');
+        Notification::fake();
+        Fakultas::seedDefaultData();
+        $prodi = Prodi::with('fakultas')->firstOrFail();
+
+        $pemohon = $this->createPemohon([
+            'nomor_induk' => '102022400229',
+        ]);
+        $laboran = $this->createLaboran();
+
+        // Format no_telepon tidak valid ditolak pada Pemohon & Laboran
+        $this->actingAs($pemohon)
+            ->from(route('profil.show'))
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Syalfa Oktaviana',
+                'nomor_induk' => '102022400229',
+                'no_telepon' => 'abc-123',
+                'fakultas_id' => $prodi->fakultas->nama_fakultas,
+                'prodi_id' => $prodi->nama_prodi,
+            ])
+            ->assertRedirect(route('profil.show'))
+            ->assertSessionHasErrors('no_telepon');
+
+        $this->actingAs($laboran)
+            ->from(route('profil.show'))
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Raka Pratama, S.T.',
+                'nomor_induk' => 'LAB-202699',
+                'no_telepon' => '12345',
+            ])
+            ->assertRedirect(route('profil.show'))
+            ->assertSessionHasErrors('no_telepon');
+
+        // Pemohon dapat menyimpan no_telepon valid
+        $this->actingAs($pemohon)
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Syalfa Oktaviana',
+                'nomor_induk' => '102022400229',
+                'no_telepon' => '(022) 7564108',
+                'fakultas_id' => $prodi->fakultas->nama_fakultas,
+                'prodi_id' => $prodi->nama_prodi,
+            ])
+            ->assertRedirect(route('profil.show'))
+            ->assertSessionHas('status');
+
+        $this->assertSame('(022) 7564108', $pemohon->fresh()->no_telepon);
+
+        // Non-Pemohon tidak dapat mengubah role, email, is_suspended, status_validasi_ktm, atau mengunggah KTM
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        $fakeKtm = UploadedFile::fake()->createWithContent('ktm_palsu.png', $pngBytes);
+
+        $originalEmail = $laboran->email;
+        $originalStatusKtm = $laboran->fresh()->status_validasi_ktm;
+
+        $this->actingAs($laboran)
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Raka Pratama, S.T.',
+                'nomor_induk' => 'LAB-202699',
+                'no_telepon' => '081298765432',
+                'role' => User::ROLE_ADMIN,
+                'email' => 'hacked@telkomuniversity.ac.id',
+                'is_suspended' => true,
+                'status_validasi_ktm' => 'Tervalidasi',
+                'foto_identitas' => $fakeKtm,
+            ])
+            ->assertRedirect(route('profil.show'))
+            ->assertSessionHas('status');
+
+        $laboran->refresh();
+        $this->assertSame(User::ROLE_LABORAN, $laboran->role);
+        $this->assertSame($originalEmail, $laboran->email);
+        $this->assertFalse((bool) $laboran->is_suspended);
+        $this->assertSame($originalStatusKtm, $laboran->status_validasi_ktm);
+        $this->assertNull($laboran->foto_identitas);
+        Notification::assertNothingSent();
     }
 }
