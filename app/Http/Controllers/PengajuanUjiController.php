@@ -70,46 +70,84 @@ class PengajuanUjiController extends Controller
         $nomorTiket = TiketPengujian::generateNomorTiket();
         $barcodeToken = TiketPengujian::generateBarcodeToken();
 
-        $tiket = DB::transaction(function () use ($request, $user, $mesin, $nomorTiket, $barcodeToken) {
-            $t = TiketPengujian::create([
-                'nomor_tiket' => $nomorTiket,
-                'user_id' => $user->id,
-                'nama_pemohon' => $request->input('nama_pemohon'),
-                'nim_nip' => $request->input('nim_nip'),
-                'fakultas' => $request->input('fakultas'),
-                'prodi' => $request->input('prodi'),
-                'mesin_lab_id' => $mesin->id,
-                'nama_sampel' => $request->input('nama_sampel'),
-                'deskripsi_sampel' => $request->input('deskripsi_sampel'),
-                'tujuan_pengujian' => $request->input('tujuan_pengujian'),
-                'jenis_sampel' => $request->input('jenis_sampel'),
-                'tautan_file_cloud' => $request->input('tautan_file_cloud'),
-                'instrumen' => $mesin->nama_mesin,
-                'laboratorium' => $mesin->laboratorium,
-                'status' => TiketPengujian::STATUS_MENUNGGU,
-                'tanggal_uji' => $request->input('tanggal_uji'),
-                'barcode_token' => $barcodeToken,
-                'submitted_at' => now(),
-            ]);
+        $suratPath = null;
+        $suratNama = null;
 
-            // Catat log Audit Trail awal
-            AuditTrail::create([
-                'tiket_pengujian_id' => $t->id,
-                'user_id' => $user->id,
-                'nama_aktor' => $user->displayName(),
-                'aksi' => AuditTrail::AKSI_PENGAJUAN,
-                'status_lama' => null,
-                'status_baru' => TiketPengujian::STATUS_MENUNGGU,
-                'berkas_lama' => null,
-                'berkas_baru' => "Resi-{$nomorTiket}.pdf",
-                'ukuran_bytes' => 1024,
-                'versi' => 1,
-                'keterangan' => "Pengajuan sampel '{$t->nama_sampel}' terdaftar pada instrumen {$mesin->nama_mesin}. Resi E-Ticket diterbitkan.",
-                'ip_address' => $request->ip(),
-            ]);
+        if ($request->hasFile('surat_pengantar')) {
+            $suratFile = $request->file('surat_pengantar');
+            $suratNama = $this->sanitizeSuratPengantarName((string) $suratFile->getClientOriginalName(), $nomorTiket);
+            $storedFileName = Str::uuid() . '.pdf';
+            $targetDir = "surat_pengantar/{$nomorTiket}";
 
-            return $t;
-        });
+            try {
+                $storedPath = Storage::disk('local')->putFileAs($targetDir, $suratFile, $storedFileName);
+                if (!$storedPath) {
+                    throw new \RuntimeException('Penyimpanan berkas surat pengantar gagal.');
+                }
+                $suratPath = $storedPath;
+            } catch (\Throwable $e) {
+                if ($suratPath) {
+                    Storage::disk('local')->delete($suratPath);
+                }
+
+                throw ValidationException::withMessages([
+                    'surat_pengantar' => 'Berkas surat pengantar riset gagal disimpan. Silakan coba unggah ulang.',
+                ]);
+            }
+        }
+
+        try {
+            $tiket = DB::transaction(function () use ($request, $user, $mesin, $nomorTiket, $barcodeToken, $suratPath, $suratNama) {
+                $t = TiketPengujian::create([
+                    'nomor_tiket' => $nomorTiket,
+                    'user_id' => $user->id,
+                    'nama_pemohon' => $request->input('nama_pemohon'),
+                    'nim_nip' => $request->input('nim_nip'),
+                    'fakultas' => $request->input('fakultas'),
+                    'prodi' => $request->input('prodi'),
+                    'mesin_lab_id' => $mesin->id,
+                    'nama_sampel' => $request->input('nama_sampel'),
+                    'deskripsi_sampel' => $request->input('deskripsi_sampel'),
+                    'tujuan_pengujian' => $request->input('tujuan_pengujian'),
+                    'jenis_sampel' => $request->input('jenis_sampel'),
+                    'tautan_file_cloud' => $request->input('tautan_file_cloud'),
+                    'surat_pengantar_path' => $suratPath,
+                    'surat_pengantar_nama' => $suratNama,
+                    'instrumen' => $mesin->nama_mesin,
+                    'laboratorium' => $mesin->laboratorium,
+                    'status' => TiketPengujian::STATUS_MENUNGGU,
+                    'tanggal_uji' => $request->input('tanggal_uji'),
+                    'barcode_token' => $barcodeToken,
+                    'submitted_at' => now(),
+                ]);
+
+                $lampiranInfo = $suratNama ? " Lampiran surat pengantar: {$suratNama}." : '';
+
+                // Catat log Audit Trail awal
+                AuditTrail::create([
+                    'tiket_pengujian_id' => $t->id,
+                    'user_id' => $user->id,
+                    'nama_aktor' => $user->displayName(),
+                    'aksi' => AuditTrail::AKSI_PENGAJUAN,
+                    'status_lama' => null,
+                    'status_baru' => TiketPengujian::STATUS_MENUNGGU,
+                    'berkas_lama' => null,
+                    'berkas_baru' => "Resi-{$nomorTiket}.pdf",
+                    'ukuran_bytes' => 1024,
+                    'versi' => 1,
+                    'keterangan' => "Pengajuan sampel '{$t->nama_sampel}' terdaftar pada instrumen {$mesin->nama_mesin}. Resi E-Ticket diterbitkan.{$lampiranInfo}",
+                    'ip_address' => $request->ip(),
+                ]);
+
+                return $t;
+            });
+        } catch (\Throwable $e) {
+            if ($suratPath) {
+                Storage::disk('local')->delete($suratPath);
+            }
+
+            throw $e;
+        }
 
         // Simpan file fisik Resi PDF ke private storage
         try {
@@ -225,6 +263,22 @@ class PengajuanUjiController extends Controller
             'tiket' => $tiket,
             'barcodeSvg' => $barcodeSvg,
         ]);
+    }
+
+    /**
+     * SPK-29: Unduh lampiran surat pengantar riset PDF secara privat & terotorisasi.
+     */
+    public function downloadSuratPengantar(string $nomorTiket)
+    {
+        return $this->serveSuratPengantar($nomorTiket, false);
+    }
+
+    /**
+     * SPK-29: Pratinjau inline lampiran surat pengantar riset PDF secara privat & terotorisasi.
+     */
+    public function previewSuratPengantar(string $nomorTiket)
+    {
+        return $this->serveSuratPengantar($nomorTiket, true);
     }
 
     /**
@@ -488,5 +542,67 @@ class PengajuanUjiController extends Controller
         return redirect()
             ->route('pengajuan.show', $tiket->nomor_tiket)
             ->with('status', "Pengajuan {$tiket->nomor_tiket} berhasil dibatalkan dan kuota instrumen telah dibebaskan.");
+    }
+
+    /**
+     * SPK-29: Sajikan surat pengantar riset PDF dari disk privat hanya untuk pemilik tiket atau Laboran.
+     */
+    private function serveSuratPengantar(string $nomorTiket, bool $inline)
+    {
+        $user = Auth::user();
+        $tiket = TiketPengujian::where('nomor_tiket', $nomorTiket)->firstOrFail();
+
+        abort_unless(
+            $user && ($user->isLaboran() || $tiket->isOwnedBy($user)),
+            403,
+            'Anda tidak memiliki izin mengakses surat pengantar riset pada tiket ini.'
+        );
+
+        $storedPath = str_replace('\\', '/', trim((string) $tiket->surat_pengantar_path));
+        if (
+            $storedPath === '' ||
+            str_contains($storedPath, '..') ||
+            !str_starts_with($storedPath, 'surat_pengantar/') ||
+            !Storage::disk('local')->exists($storedPath)
+        ) {
+            abort(404, 'Surat pengantar riset tidak ditemukan.');
+        }
+
+        $content = Storage::disk('local')->get($storedPath);
+        $downloadName = $this->sanitizeSuratPengantarName(
+            (string) ($tiket->surat_pengantar_nama ?? ''),
+            $tiket->nomor_tiket
+        );
+        $disposition = ($inline ? 'inline' : 'attachment') . '; filename="' . $downloadName . '"';
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => $disposition,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
+    }
+
+    /**
+     * SPK-29: Sanitasi nama file surat pengantar riset agar aman dari path traversal & header injection.
+     */
+    private function sanitizeSuratPengantarName(string $originalName, string $nomorTiket): string
+    {
+        $base = basename(str_replace('\\', '/', trim($originalName)));
+        $clean = preg_replace('/[\x00-\x1F\x7F"\\\\\/;<>|:*?]+/', '_', $base) ?: '';
+        $clean = trim($clean, '. ');
+
+        $stem = preg_replace('/\.pdf$/i', '', $clean) ?: '';
+        $stem = trim($stem, '. ');
+
+        if ($stem === '') {
+            $stem = "Surat-Pengantar-{$nomorTiket}";
+        }
+
+        if (strlen($stem) > 160) {
+            $stem = substr($stem, 0, 160);
+        }
+
+        return $stem . '.pdf';
     }
 }

@@ -381,6 +381,44 @@
                             </dd>
                         </div>
 
+                        <div class="sm:col-span-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-4" dusk="blok-surat-pengantar">
+                            <dt class="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">Surat Pengantar Riset (Opsional)</dt>
+                            <dd class="mt-2">
+                                @if ($tiket->hasSuratPengantar())
+                                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <p class="text-sm font-semibold text-gray-900 dark:text-white break-all" dusk="nama-surat-pengantar">
+                                                {{ $tiket->surat_pengantar_nama ?: basename((string) $tiket->surat_pengantar_path) }}
+                                            </p>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                                Dokumen PDF privat &middot; Hanya dapat diakses oleh pemilik tiket dan Laboran.
+                                            </p>
+                                        </div>
+                                        @if ($isLaboran || $tiket->isOwnedBy($viewer))
+                                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                                <a href="{{ route('pengajuan.surat-pengantar.preview', $tiket->nomor_tiket) }}"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer"
+                                                   dusk="btn-pratinjau-surat-pengantar"
+                                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                                                    <span>Pratinjau PDF</span>
+                                                </a>
+                                                <a href="{{ route('pengajuan.surat-pengantar.download', $tiket->nomor_tiket) }}"
+                                                   dusk="btn-unduh-surat-pengantar"
+                                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-racing-red text-white hover:bg-tiger-flame transition-colors">
+                                                    <span>Unduh PDF</span>
+                                                </a>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @else
+                                    <p class="text-sm text-gray-500 dark:text-gray-400" dusk="status-surat-pengantar-kosong">
+                                        Tidak dilampirkan (Opsional)
+                                    </p>
+                                @endif
+                            </dd>
+                        </div>
+
                         @if ($tiket->jenis_sampel === 'digital' && $tiket->tautan_file_cloud)
                             <div class="sm:col-span-2 pt-2 border-t border-gray-100">
                                 <dt class="font-semibold text-gray-500">Tautan Berkas Cloud</dt>
