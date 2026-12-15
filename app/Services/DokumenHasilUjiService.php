@@ -12,7 +12,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -52,138 +51,26 @@ class DokumenHasilUjiService
      * 2) Enkripsi berkas (AES-256-CBC) ke Private Storage + hitung SHA-256
      * 3) Transaksi DB (1:1 DokumenHasil + status tiket Selesai + AuditTrail)
      * 4) Hapus berkas lama hanya setelah commit DB berhasil; rollback file baru jika DB gagal
+     *
+     * @param  array{actor?: ?User, catatan?: ?string, ip_address?: ?string}  $context
      */
-    public function storeOrRevise(
-        TiketPengujian $tiket,
-        UploadedFile $file,
-        ?User $actor,
-        ?string $catatan,
-        ?string $ipAddress = null
-    ): array {
-        if (!$tiket->canUploadHasil()) {
-            throw ValidationException::withMessages([
-                'berkas_hasil' => 'Dokumen hasil uji hanya dapat diunggah untuk tiket berstatus Sedang Diuji atau Selesai.',
-            ]);
-        }
+    public function storeOrRevise(TiketPengujian $tiket, UploadedFile $file, array $context = []): array
+    {
+        $this->ensureTicketAcceptsUpload($tiket, 'Dokumen hasil uji hanya dapat diunggah untuk tiket berstatus Sedang Diuji atau Selesai.');
 
-        $extension = strtolower((string) $file->getClientOriginalExtension());
-        $originalName = $this->sanitizeFileName($file->getClientOriginalName(), $extension);
-        $mimeType = self::MIME_MAP[$extension] ?? ($file->getClientMimeType() ?: 'application/octet-stream');
-        $sizeBytes = (int) $file->getSize();
-        $realPath = $file->getRealPath();
-        $rawContents = $realPath && is_file($realPath) ? (string) file_get_contents($realPath) : '';
-        $checksum = hash('sha256', $rawContents);
-
-        $encryptedPayload = Crypt::encrypt($rawContents);
-        $privatePath = 'private/dokumen_hasil/' . $tiket->nomor_tiket . '/' . Str::uuid() . '.' . $extension . '.enc';
-        self::putPrivateFile($privatePath, $encryptedPayload);
-
+        $prepared = $this->prepareEncryptedUpload($tiket, $file);
         $oldPrivatePath = null;
-        $result = null;
 
         try {
-            $result = DB::transaction(function () use (
-                $tiket,
-                $actor,
-                $catatan,
-                $ipAddress,
-                $extension,
-                $originalName,
-                $mimeType,
-                $sizeBytes,
-                $checksum,
-                $privatePath,
-                &$oldPrivatePath
-            ) {
-                /** @var TiketPengujian $lockedTiket */
-                $lockedTiket = TiketPengujian::with('dokumenHasil')
-                    ->whereKey($tiket->id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                if (!$lockedTiket->canUploadHasil()) {
-                    throw ValidationException::withMessages([
-                        'berkas_hasil' => 'Status tiket berubah dan tidak memenuhi syarat unggah hasil uji.',
-                    ]);
-                }
-
-                $existingDoc = $lockedTiket->dokumenHasil;
-                $isRevision = $existingDoc !== null;
-                $oldPrivatePath = $isRevision ? $existingDoc->path_berkas : null;
-                $oldFileName = $isRevision ? $existingDoc->nama_berkas_asli : null;
-                $newVersion = $isRevision ? ((int) $existingDoc->versi + 1) : 1;
-                $trimmedNote = $catatan !== null && trim($catatan) !== '' ? trim($catatan) : null;
-
-                $attributes = [
-                    'uploaded_by' => $actor ? $actor->id : null,
-                    'nama_berkas_asli' => $originalName,
-                    'path_berkas' => $privatePath,
-                    'ekstensi' => strtoupper($extension),
-                    'mime_type' => $mimeType,
-                    'ukuran_bytes' => $sizeBytes,
-                    'versi' => $newVersion,
-                    'catatan_laboran' => $trimmedNote,
-                    'enkripsi_algoritma' => DokumenHasil::ENKRIPSI_DEFAULT,
-                    'sha256_checksum' => $checksum,
-                ];
-
-                if ($isRevision) {
-                    $existingDoc->update($attributes);
-                    $dokumen = $existingDoc->fresh();
-                } else {
-                    $dokumen = DokumenHasil::create(array_merge([
-                        'tiket_pengujian_id' => $lockedTiket->id,
-                    ], $attributes));
-                }
-
-                $statusLama = $lockedTiket->status;
-
-                $lockedTiket->update([
-                    'status' => TiketPengujian::STATUS_SELESAI,
-                    'completed_at' => $lockedTiket->completed_at ?? now(),
-                ]);
-
-                $actorName = $actor ? $actor->displayName() : 'Laboran';
-                $actionCode = $isRevision ? AuditTrail::AKSI_REVISI : AuditTrail::AKSI_UNGGAH;
-                $defaultNote = $isRevision
-                    ? "Revisi dokumen hasil uji v{$newVersion}: menggantikan {$oldFileName} dengan {$originalName}."
-                    : "Unggah perdana dokumen hasil uji {$originalName}; status tiket otomatis berubah menjadi Selesai.";
-
-                $audit = AuditTrail::create([
-                    'tiket_pengujian_id' => $lockedTiket->id,
-                    'user_id' => $actor ? $actor->id : null,
-                    'nama_aktor' => $actorName,
-                    'aksi' => $actionCode,
-                    'status_lama' => $statusLama,
-                    'status_baru' => TiketPengujian::STATUS_SELESAI,
-                    'berkas_lama' => $oldFileName,
-                    'berkas_baru' => $originalName,
-                    'ukuran_bytes' => $sizeBytes,
-                    'versi' => $newVersion,
-                    'keterangan' => $trimmedNote ?? $defaultNote,
-                    'ip_address' => $ipAddress,
-                ]);
-
-                return [
-                    'tiket' => $lockedTiket,
-                    'dokumen' => $dokumen,
-                    'audit' => $audit,
-                    'is_revision' => $isRevision,
-                    'actor_name' => $actorName,
-                    'file_name' => $originalName,
-                    'file_size' => $sizeBytes,
-                    'version' => $newVersion,
-                ];
+            $result = DB::transaction(function () use ($tiket, $prepared, $context, &$oldPrivatePath) {
+                return $this->persistDocumentAndAudit($tiket->id, $prepared, $context, $oldPrivatePath);
             });
         } catch (\Throwable $e) {
-            self::deletePrivateFile($privatePath);
+            self::deletePrivateFile($prepared['private_path']);
             throw $e;
         }
 
-        // Hapus berkas terenkripsi lama hanya setelah transaksi DB sukses
-        if ($oldPrivatePath && $oldPrivatePath !== $privatePath && self::existsPrivateFile($oldPrivatePath)) {
-            self::deletePrivateFile($oldPrivatePath);
-        }
+        $this->cleanupReplacedPrivateFile($oldPrivatePath, $prepared['private_path']);
 
         app(NotifikasiService::class)->notifyLhuPublished(
             $result['tiket'],
@@ -192,6 +79,147 @@ class DokumenHasilUjiService
         );
 
         return $result;
+    }
+
+    private function ensureTicketAcceptsUpload(TiketPengujian $tiket, string $message): void
+    {
+        if (!$tiket->canUploadHasil()) {
+            throw ValidationException::withMessages(['berkas_hasil' => $message]);
+        }
+    }
+
+    private function prepareEncryptedUpload(TiketPengujian $tiket, UploadedFile $file): array
+    {
+        $extension = strtolower((string) $file->getClientOriginalExtension());
+        $originalName = $this->sanitizeFileName($file->getClientOriginalName(), $extension);
+        $mimeType = self::MIME_MAP[$extension] ?? ($file->getClientMimeType() ?: 'application/octet-stream');
+        $realPath = $file->getRealPath();
+        $rawContents = $realPath && is_file($realPath) ? (string) file_get_contents($realPath) : '';
+
+        $privatePath = 'private/dokumen_hasil/' . $tiket->nomor_tiket . '/' . Str::uuid() . '.' . $extension . '.enc';
+        self::putPrivateFile($privatePath, Crypt::encrypt($rawContents));
+
+        return [
+            'extension' => $extension,
+            'original_name' => $originalName,
+            'mime_type' => $mimeType,
+            'size_bytes' => (int) $file->getSize(),
+            'checksum' => hash('sha256', $rawContents),
+            'private_path' => $privatePath,
+        ];
+    }
+
+    private function persistDocumentAndAudit(int $tiketId, array $prepared, array $context, ?string &$oldPrivatePath): array
+    {
+        /** @var TiketPengujian $lockedTiket */
+        $lockedTiket = TiketPengujian::with('dokumenHasil')
+            ->whereKey($tiketId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        $this->ensureTicketAcceptsUpload($lockedTiket, 'Status tiket berubah dan tidak memenuhi syarat unggah hasil uji.');
+
+        $existingDoc = $lockedTiket->dokumenHasil;
+        $isRevision = $existingDoc !== null;
+        $oldPrivatePath = $isRevision ? $existingDoc->path_berkas : null;
+        $oldFileName = $isRevision ? $existingDoc->nama_berkas_asli : null;
+        $newVersion = $isRevision ? ((int) $existingDoc->versi + 1) : 1;
+        $trimmedNote = isset($context['catatan']) && trim((string) $context['catatan']) !== ''
+            ? trim((string) $context['catatan'])
+            : null;
+        /** @var ?User $actor */
+        $actor = $context['actor'] ?? null;
+
+        $dokumen = $this->upsertDokumenHasil($lockedTiket, $existingDoc, array_merge($prepared, [
+            'uploaded_by' => $actor ? $actor->id : null,
+            'version' => $newVersion,
+            'note' => $trimmedNote,
+        ]));
+
+        $statusLama = $lockedTiket->status;
+        $lockedTiket->update([
+            'status' => TiketPengujian::STATUS_SELESAI,
+            'completed_at' => $lockedTiket->completed_at ?? now(),
+        ]);
+
+        $actorName = $actor ? $actor->displayName() : 'Laboran';
+        $audit = $this->recordUploadAudit($lockedTiket, [
+            'actor_id' => $actor ? $actor->id : null,
+            'actor_name' => $actorName,
+            'is_revision' => $isRevision,
+            'status_lama' => $statusLama,
+            'old_file_name' => $oldFileName,
+            'new_file_name' => $prepared['original_name'],
+            'size_bytes' => $prepared['size_bytes'],
+            'version' => $newVersion,
+            'note' => $trimmedNote,
+            'ip_address' => $context['ip_address'] ?? null,
+        ]);
+
+        return [
+            'tiket' => $lockedTiket,
+            'dokumen' => $dokumen,
+            'audit' => $audit,
+            'is_revision' => $isRevision,
+            'actor_name' => $actorName,
+            'file_name' => $prepared['original_name'],
+            'file_size' => $prepared['size_bytes'],
+            'version' => $newVersion,
+        ];
+    }
+
+    private function upsertDokumenHasil(TiketPengujian $tiket, ?DokumenHasil $existingDoc, array $data): DokumenHasil
+    {
+        $attributes = [
+            'uploaded_by' => $data['uploaded_by'],
+            'nama_berkas_asli' => $data['original_name'],
+            'path_berkas' => $data['private_path'],
+            'ekstensi' => strtoupper($data['extension']),
+            'mime_type' => $data['mime_type'],
+            'ukuran_bytes' => $data['size_bytes'],
+            'versi' => $data['version'],
+            'catatan_laboran' => $data['note'],
+            'enkripsi_algoritma' => DokumenHasil::ENKRIPSI_DEFAULT,
+            'sha256_checksum' => $data['checksum'],
+        ];
+
+        if ($existingDoc !== null) {
+            $existingDoc->update($attributes);
+
+            return $existingDoc->fresh();
+        }
+
+        return DokumenHasil::create(array_merge(['tiket_pengujian_id' => $tiket->id], $attributes));
+    }
+
+    private function recordUploadAudit(TiketPengujian $tiket, array $meta): AuditTrail
+    {
+        $isRevision = (bool) $meta['is_revision'];
+        $defaultNote = $isRevision
+            ? "Revisi dokumen hasil uji v{$meta['version']}: menggantikan {$meta['old_file_name']} dengan {$meta['new_file_name']}."
+            : "Unggah perdana dokumen hasil uji {$meta['new_file_name']}; status tiket otomatis berubah menjadi Selesai.";
+
+        return AuditTrail::create([
+            'tiket_pengujian_id' => $tiket->id,
+            'user_id' => $meta['actor_id'],
+            'nama_aktor' => $meta['actor_name'],
+            'aksi' => $isRevision ? AuditTrail::AKSI_REVISI : AuditTrail::AKSI_UNGGAH,
+            'status_lama' => $meta['status_lama'],
+            'status_baru' => TiketPengujian::STATUS_SELESAI,
+            'berkas_lama' => $meta['old_file_name'],
+            'berkas_baru' => $meta['new_file_name'],
+            'ukuran_bytes' => $meta['size_bytes'],
+            'versi' => $meta['version'],
+            'keterangan' => $meta['note'] ?? $defaultNote,
+            'ip_address' => $meta['ip_address'],
+        ]);
+    }
+
+    private function cleanupReplacedPrivateFile(?string $oldPrivatePath, string $newPrivatePath): void
+    {
+        if ($oldPrivatePath && $oldPrivatePath !== $newPrivatePath && self::existsPrivateFile($oldPrivatePath)) {
+            self::deletePrivateFile($oldPrivatePath);
+        }
     }
 
     /**

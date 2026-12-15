@@ -111,9 +111,11 @@ class LaboranHasilUjiController extends Controller
             $outcome = $this->hasilUjiService->storeOrRevise(
                 $tiket,
                 $request->file('berkas_hasil'),
-                Auth::user(),
-                $request->input('catatan_laboran'),
-                $request->ip()
+                [
+                    'actor' => Auth::user(),
+                    'catatan' => $request->input('catatan_laboran'),
+                    'ip_address' => $request->ip(),
+                ]
             );
         } catch (ValidationException $e) {
             if ($request->expectsJson()) {
