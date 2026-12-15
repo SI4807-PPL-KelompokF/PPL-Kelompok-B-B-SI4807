@@ -261,4 +261,131 @@ class Pbi01ProfilDanValidasiKtmDuskTest extends DuskTestCase
                 ->assertSee('Validasi KTM ditolak. Silakan unggah ulang foto KTM yang valid.');
         });
     }
+
+    /**
+     * Skenario 5 (SPK-33 Multi-Peran & Dark Mode):
+     * Pemohon, Laboran, dan Admin mengakses /profil melalui @nav-user-profile,
+     * memperbarui profil & no_telepon, serta menguji toggle Dark Mode.
+     */
+    public function testMultiRoleNavigationViaHeaderProfilePhoneUpdateAndDarkMode(): void
+    {
+        [$fakultas, $prodi] = $this->getActiveFakultasAndProdi();
+
+        $pemohon = $this->getOrCreateDuskUser('pemohon.spk33.dusk@telkomuniversity.ac.id', User::ROLE_PEMOHON, [
+            'name' => 'Pemohon SPK33',
+            'nama_lengkap' => 'Pemohon SPK33',
+            'nomor_induk' => '102022400331',
+            'no_telepon' => null,
+            'fakultas_id' => $fakultas ? $fakultas->nama_fakultas : null,
+            'prodi_id' => $prodi ? $prodi->nama_prodi : null,
+        ]);
+
+        $laboran = $this->getOrCreateDuskUser('laboran.spk33.dusk@telkomuniversity.ac.id', User::ROLE_LABORAN, [
+            'name' => 'Laboran SPK33',
+            'nama_lengkap' => 'Laboran SPK33',
+            'nomor_induk' => 'LAB-SPK33-01',
+            'no_telepon' => null,
+            'fakultas_id' => null,
+            'prodi_id' => null,
+        ]);
+
+        $admin = $this->getOrCreateDuskUser('admin.spk33.dusk@telkomuniversity.ac.id', User::ROLE_ADMIN, [
+            'name' => 'Admin SPK33',
+            'nama_lengkap' => 'Admin SPK33',
+            'nomor_induk' => 'ADM-SPK33-01',
+            'no_telepon' => null,
+            'fakultas_id' => null,
+            'prodi_id' => null,
+        ]);
+
+        try {
+            $this->browse(function (Browser $browser) use ($pemohon, $laboran, $admin) {
+                // 1. Pemohon: akses via @nav-user-profile, update no_telepon, & toggle Dark Mode
+                $browser->logout();
+                $browser->driver->manage()->deleteAllCookies();
+
+                $browser->loginAs($pemohon)
+                    ->visit('/home')
+                    ->waitFor('@nav-user-profile', 15)
+                    ->click('@nav-user-profile')
+                    ->waitForText('Profil Akademik & Validasi Identitas', 15)
+                    ->assertPathIs('/profil')
+                    ->assertPresent('@input-no-telepon')
+                    ->assertPresent('@input-foto-identitas')
+                    ->clear('@input-no-telepon')
+                    ->type('@input-no-telepon', '+62 812-3333-0001');
+
+                $browser->script("document.querySelector('[dusk=\"btn-submit-profil\"]').scrollIntoView({block: 'center', behavior: 'instant'});");
+                $browser->script("document.querySelector('[dusk=\"btn-submit-profil\"]').click();");
+
+                $browser->waitForText('Profil akademik berhasil diperbarui.', 15)
+                    ->assertInputValue('@input-no-telepon', '+62 812-3333-0001');
+
+                // Uji Dark Mode di /profil lalu kembalikan ke Light Mode
+                $browser->click('@theme-toggle')
+                    ->pause(150);
+                $isDark = $browser->script("return document.documentElement.classList.contains('dark');")[0] ?? false;
+                $this->assertTrue($isDark, 'Dark mode harus aktif di halaman profil.');
+                $browser->click('@theme-toggle')
+                    ->pause(150);
+
+                // 2. Laboran: akses via @nav-user-profile, update profil & no_telepon tanpa fakultas/prodi
+                $browser->logout();
+                $browser->driver->manage()->deleteAllCookies();
+
+                $browser->loginAs($laboran)
+                    ->visit('/laboran/pengujian')
+                    ->waitFor('@nav-user-profile', 15)
+                    ->click('@nav-user-profile')
+                    ->waitForText('Profil & Identitas Laboran', 15)
+                    ->assertPathIs('/profil')
+                    ->assertPresent('@panel-profil-laboran')
+                    ->assertPresent('@input-no-telepon')
+                    ->assertMissing('@input-foto-identitas')
+                    ->assertMissing('@btn-profil-buat-pengajuan')
+                    ->clear('@input-no-telepon')
+                    ->type('@input-no-telepon', '081233330002');
+
+                $browser->script("document.querySelector('[dusk=\"btn-submit-profil\"]').scrollIntoView({block: 'center', behavior: 'instant'});");
+                $browser->script("document.querySelector('[dusk=\"btn-submit-profil\"]').click();");
+
+                $browser->waitForText('Profil akademik berhasil diperbarui.', 15)
+                    ->assertInputValue('@input-no-telepon', '081233330002');
+
+                // 3. Admin: akses via @nav-user-profile, update profil & no_telepon, & cek Dark Mode
+                $browser->logout();
+                $browser->driver->manage()->deleteAllCookies();
+
+                $browser->loginAs($admin)
+                    ->visit('/admin/dashboard')
+                    ->waitFor('@nav-user-profile', 15)
+                    ->click('@nav-user-profile')
+                    ->waitForText('Profil & Pengaturan Akun Admin', 15)
+                    ->assertPathIs('/profil')
+                    ->assertPresent('@panel-profil-admin')
+                    ->assertPresent('@input-no-telepon')
+                    ->assertMissing('@input-foto-identitas')
+                    ->assertMissing('@btn-profil-buat-pengajuan')
+                    ->clear('@input-no-telepon')
+                    ->type('@input-no-telepon', '081233330003');
+
+                $browser->script("document.querySelector('[dusk=\"btn-submit-profil\"]').scrollIntoView({block: 'center', behavior: 'instant'});");
+                $browser->script("document.querySelector('[dusk=\"btn-submit-profil\"]').click();");
+
+                $browser->waitForText('Profil akademik berhasil diperbarui.', 15)
+                    ->assertInputValue('@input-no-telepon', '081233330003')
+                    ->click('@theme-toggle')
+                    ->pause(150);
+
+                $isAdminDark = $browser->script("return document.documentElement.classList.contains('dark');")[0] ?? false;
+                $this->assertTrue($isAdminDark, 'Dark mode harus aktif di halaman profil Admin.');
+                $browser->click('@theme-toggle')
+                    ->pause(150);
+            });
+        } finally {
+            $pemohon->delete();
+            $laboran->delete();
+            $admin->delete();
+        }
+    }
 }
