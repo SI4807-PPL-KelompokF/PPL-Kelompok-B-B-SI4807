@@ -2,34 +2,17 @@
 
 namespace App\Http\Middleware;
 
-use Closure;
-use Illuminate\Http\Request;
+use App\Models\User;
 
-class EnsureAdminRole
+class EnsureAdminRole extends EnsureRoleMiddleware
 {
-    /**
-     * Pastikan hanya pengguna terautentikasi dengan peran "admin" yang dapat mengakses rute Administrator.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure(\Illuminate\Http\Request): (\Illuminate\Http\Response|\Illuminate\Http\RedirectResponse)  $next
-     * @return \Illuminate\Http\Response|\Illuminate\Http\RedirectResponse|\Illuminate\Http\JsonResponse
-     */
-    public function handle(Request $request, Closure $next)
+    protected function hasAllowedRole(User $user): bool
     {
-        $user = $request->user();
+        return $user->isAdmin();
+    }
 
-        if (!$user || !$user->isAdmin()) {
-            $message = 'Akses ditolak. Fitur ini hanya dapat diakses oleh Administrator.';
-
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'message' => $message,
-                ], 403);
-            }
-
-            abort(403, $message);
-        }
-
-        return $next($request);
+    protected function forbiddenMessage(): string
+    {
+        return 'Akses ditolak. Fitur ini hanya dapat diakses oleh Administrator.';
     }
 }

@@ -27,72 +27,68 @@ class LaboranHasilUjiController extends Controller
      */
     public function index(Request $request)
     {
-        $tiketList = collect();
-        $auditTrails = collect();
-        $selectedTiket = null;
-        $metrics = [
-            'sedang_diuji' => 4,
-            'selesai' => 2,
-            'total_revisi' => 1,
+        $workspace = $this->loadWorkspaceData($request->query('tiket'));
+        $ticketsPayload = $this->hasilUjiService->buildTicketsPayload($workspace['tiketList']);
+        $auditPayload = $this->hasilUjiService->buildAuditPayload($workspace['auditTrails']);
+
+        $selectedTiket = $workspace['selectedTiket'];
+        $initialSelected = $selectedTiket ? $selectedTiket->nomor_tiket : null;
+        $initialDoc = $selectedTiket ? $selectedTiket->dokumenHasil : null;
+
+        return view('laboran.hasil-uji', [
+            'tiketList' => $workspace['tiketList'],
+            'selectedTiket' => $selectedTiket,
+            'auditTrails' => $workspace['auditTrails'],
+            'metrics' => $workspace['metrics'],
+            'ticketsPayload' => $ticketsPayload,
+            'auditPayload' => $auditPayload,
+            'initialSelected' => $initialSelected,
+            'initialDoc' => $initialDoc,
+            'initialIsRev' => $initialDoc !== null,
+            'testingCount' => collect($ticketsPayload)->where('status', 'testing')->count(),
+            'doneCount' => collect($ticketsPayload)->where('status', 'done')->count(),
+            'revCount' => collect($auditPayload)->where('type', 'revisi')->count(),
+        ]);
+    }
+
+    private function loadWorkspaceData(?string $selectedNomor): array
+    {
+        $state = [
+            'tiketList' => collect(),
+            'auditTrails' => collect(),
+            'selectedTiket' => null,
+            'metrics' => ['sedang_diuji' => 4, 'selesai' => 2, 'total_revisi' => 1],
         ];
 
         try {
             $this->hasilUjiService->ensureInitialDataSeeded();
-
-            if (Schema::hasTable('tiket_pengujian')) {
-                $tiketList = TiketPengujian::with(['dokumenHasil', 'auditTrails'])
-                    ->whereIn('status', [
-                        TiketPengujian::STATUS_SEDANG_DIUJI,
-                        TiketPengujian::STATUS_SELESAI,
-                    ])
-                    ->orderByRaw("CASE WHEN status = 'Sedang Diuji' THEN 0 ELSE 1 END")
-                    ->orderBy('id', 'asc')
-                    ->get();
-
-                $selectedNomor = $request->query('tiket');
-                $selectedTiket = $selectedNomor
-                    ? $tiketList->firstWhere('nomor_tiket', $selectedNomor)
-                    : null;
-
-                $auditTrails = AuditTrail::with('tiketPengujian')
-                    ->whereIn('aksi', AuditTrail::LHU_ACTIONS)
-                    ->latest('id')
-                    ->take(15)
-                    ->get();
-
-                $metrics = [
-                    'sedang_diuji' => $tiketList->where('status', TiketPengujian::STATUS_SEDANG_DIUJI)->count(),
-                    'selesai' => $tiketList->where('status', TiketPengujian::STATUS_SELESAI)->count(),
-                    'total_revisi' => AuditTrail::where('aksi', AuditTrail::AKSI_REVISI)->count(),
-                ];
+            if (!Schema::hasTable('tiket_pengujian')) {
+                return $state;
             }
+
+            $tiketList = TiketPengujian::with(['dokumenHasil', 'auditTrails'])
+                ->whereIn('status', [TiketPengujian::STATUS_SEDANG_DIUJI, TiketPengujian::STATUS_SELESAI])
+                ->orderByRaw("CASE WHEN status = 'Sedang Diuji' THEN 0 ELSE 1 END")
+                ->orderBy('id', 'asc')
+                ->get();
+
+            $state['tiketList'] = $tiketList;
+            $state['selectedTiket'] = $selectedNomor ? $tiketList->firstWhere('nomor_tiket', $selectedNomor) : null;
+            $state['auditTrails'] = AuditTrail::with('tiketPengujian')
+                ->whereIn('aksi', AuditTrail::LHU_ACTIONS)
+                ->latest('id')
+                ->take(15)
+                ->get();
+            $state['metrics'] = [
+                'sedang_diuji' => $tiketList->where('status', TiketPengujian::STATUS_SEDANG_DIUJI)->count(),
+                'selesai' => $tiketList->where('status', TiketPengujian::STATUS_SELESAI)->count(),
+                'total_revisi' => AuditTrail::where('aksi', AuditTrail::AKSI_REVISI)->count(),
+            ];
         } catch (\Throwable $e) {
             // Fallback apabila database lokal belum dimigrasi
         }
 
-        $ticketsPayload = $this->hasilUjiService->buildTicketsPayload($tiketList);
-        $auditPayload = $this->hasilUjiService->buildAuditPayload($auditTrails);
-        $initialSelected = $selectedTiket ? $selectedTiket->nomor_tiket : null;
-        $initialDoc = $selectedTiket ? $selectedTiket->dokumenHasil : null;
-        $initialIsRev = $initialDoc !== null;
-        $testingCount = collect($ticketsPayload)->where('status', 'testing')->count();
-        $doneCount = collect($ticketsPayload)->where('status', 'done')->count();
-        $revCount = collect($auditPayload)->where('type', 'revisi')->count();
-
-        return view('laboran.hasil-uji', compact(
-            'tiketList',
-            'selectedTiket',
-            'auditTrails',
-            'metrics',
-            'ticketsPayload',
-            'auditPayload',
-            'initialSelected',
-            'initialDoc',
-            'initialIsRev',
-            'testingCount',
-            'doneCount',
-            'revCount'
-        ));
+        return $state;
     }
 
     /**
@@ -111,24 +107,36 @@ class LaboranHasilUjiController extends Controller
             $outcome = $this->hasilUjiService->storeOrRevise(
                 $tiket,
                 $request->file('berkas_hasil'),
-                Auth::user(),
-                $request->input('catatan_laboran'),
-                $request->ip()
+                [
+                    'actor' => Auth::user(),
+                    'catatan' => $request->input('catatan_laboran'),
+                    'ip_address' => $request->ip(),
+                ]
             );
         } catch (ValidationException $e) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'message' => collect($e->errors())->flatten()->first() ?: 'Validasi gagal.',
-                    'errors' => $e->errors(),
-                ], 422);
-            }
-
-            return redirect()
-                ->route('laboran.pengujian.index', ['tiket' => $tiket->nomor_tiket])
-                ->withErrors($e->errors())
-                ->withInput();
+            return $this->buildUploadErrorResponse($request, $tiket, $e);
         }
 
+        return $this->buildUploadSuccessResponse($request, $tiket, $outcome);
+    }
+
+    private function buildUploadErrorResponse(Request $request, TiketPengujian $tiket, ValidationException $e)
+    {
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => collect($e->errors())->flatten()->first() ?: 'Validasi gagal.',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
+        return redirect()
+            ->route('laboran.pengujian.index', ['tiket' => $tiket->nomor_tiket])
+            ->withErrors($e->errors())
+            ->withInput();
+    }
+
+    private function buildUploadSuccessResponse(Request $request, TiketPengujian $tiket, array $outcome)
+    {
         $isRevision = (bool) $outcome['is_revision'];
         $originalName = (string) $outcome['file_name'];
         $newVersion = (int) $outcome['version'];
