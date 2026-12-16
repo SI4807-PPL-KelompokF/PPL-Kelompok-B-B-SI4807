@@ -31,38 +31,108 @@ class HomeController extends Controller
         }
 
         $tiketSaya = collect();
+
         $metrics = [
             'total' => 0,
             'menunggu' => 0,
             'dalam_antrean' => 0,
             'sedang_diuji' => 0,
             'selesai' => 0,
+            'ditolak' => 0,
         ];
+
+        // Pilihan status yang tersedia pada tab filter.
+        $statusOptions = [
+            'menunggu' => TiketPengujian::STATUS_MENUNGGU,
+            'antrean' => TiketPengujian::STATUS_DALAM_ANTREAN,
+            'sedang_diuji' => TiketPengujian::STATUS_SEDANG_DIUJI,
+            'selesai' => TiketPengujian::STATUS_SELESAI,
+            'ditolak' => TiketPengujian::STATUS_DITOLAK,
+        ];
+
+        // Pastikan parameter yang diterima berupa teks.
+        $requestedStatus = $request->query('status', 'semua');
+        $activeStatus = is_string($requestedStatus) && (
+            $requestedStatus === 'semua' ||
+            array_key_exists($requestedStatus, $statusOptions)
+        ) ? $requestedStatus : 'semua';
+
+        $requestedSearch = $request->query('q', '');
+        $search = is_string($requestedSearch) ? trim($requestedSearch) : '';
 
         try {
             if ($user && $user->id && Schema::hasTable('tiket_pengujian')) {
-                $tiketSaya = TiketPengujian::with('dokumenHasil')
-                    ->where('user_id', $user->id)
+                // Query dasar selalu dibatasi untuk tiket milik pemohon yang login.
+                $baseQuery = TiketPengujian::query()
+                    ->where('user_id', $user->id);
+
+                // Statistik dihitung dari seluruh tiket, sebelum filter diterapkan.
+                $metrics = [
+                    'total' => (clone $baseQuery)->count(),
+
+                    'menunggu' => (clone $baseQuery)
+                        ->whereIn('status', [
+                            TiketPengujian::STATUS_MENUNGGU,
+                            TiketPengujian::STATUS_DALAM_ANTREAN,
+                        ])->count(),
+
+                    'dalam_antrean' => (clone $baseQuery)
+                        ->where('status', TiketPengujian::STATUS_DALAM_ANTREAN)
+                        ->count(),
+
+                    'sedang_diuji' => (clone $baseQuery)
+                        ->where('status', TiketPengujian::STATUS_SEDANG_DIUJI)
+                        ->count(),
+
+                    'selesai' => (clone $baseQuery)
+                        ->where('status', TiketPengujian::STATUS_SELESAI)
+                        ->count(),
+
+                    'ditolak' => (clone $baseQuery)
+                        ->where('status', TiketPengujian::STATUS_DITOLAK)
+                        ->count(),
+                ];
+
+                $query = TiketPengujian::with([
+                    'dokumenHasil',
+                    'mesinLab',
+                ])->where('user_id', $user->id);
+
+                // Filter status berdasarkan tab yang dipilih.
+                if ($activeStatus !== 'semua') {
+                    $query->where('status', $statusOptions[$activeStatus]);
+                }
+
+                // Cari berdasarkan nomor tiket, nama sampel, atau nama instrumen/mesin.
+                if ($search !== '') {
+                    $query->where(function ($subQuery) use ($search) {
+                        $subQuery
+                            ->where('nomor_tiket', 'like', "%{$search}%")
+                            ->orWhere('nama_sampel', 'like', "%{$search}%")
+                            ->orWhere('instrumen', 'like', "%{$search}%")
+                            ->orWhereHas('mesinLab', function ($machineQuery) use ($search) {
+                                $machineQuery->where('nama_mesin', 'like', "%{$search}%");
+                            });
+                    });
+                }
+
+                $tiketSaya = $query
                     ->orderByDesc('tanggal_uji')
                     ->orderByDesc('id')
-                    ->get();
-
-                $metrics = [
-                    'total' => $tiketSaya->count(),
-                    'menunggu' => $tiketSaya->whereIn('status', [
-                        TiketPengujian::STATUS_MENUNGGU,
-                        TiketPengujian::STATUS_DALAM_ANTREAN,
-                    ])->count(),
-                    'dalam_antrean' => $tiketSaya->where('status', TiketPengujian::STATUS_DALAM_ANTREAN)->count(),
-                    'sedang_diuji' => $tiketSaya->where('status', TiketPengujian::STATUS_SEDANG_DIUJI)->count(),
-                    'selesai' => $tiketSaya->where('status', TiketPengujian::STATUS_SELESAI)->count(),
-                ];
+                    ->paginate(10)
+                    ->withQueryString();
             }
         } catch (\Throwable $e) {
-            // Fallback apabila tabel belum dimigrasi
+            // Fallback apabila tabel atau relasi belum tersedia.
         }
 
-        return view('home', compact('tiketSaya', 'metrics'));
+        return view('home', compact(
+            'tiketSaya',
+            'metrics',
+            'statusOptions',
+            'activeStatus',
+            'search'
+        ));
     }
 
     /**
