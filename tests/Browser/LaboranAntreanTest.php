@@ -431,4 +431,125 @@ class LaboranAntreanTest extends DuskTestCase
             $tiket->delete();
         }
     }
+
+    /**
+     * Pengujian Dusk SPK-32 (Perluasan PBI-11 & PBI-12):
+     * Laboran melepas penugasan PIC hingga muncul empty state filter "Tugas Saya Saja",
+     * lalu menolak tiket berstatus Dalam Antrean memakai tombol alasan cepat (preset)
+     * dan memverifikasi alasan penolakan tampil pada /home Pemohon.
+     */
+    public function testLaboranCanClearPicEmptyTugasSayaAndRejectDalamAntreanViaPreset(): void
+    {
+        $laboranUtama = User::updateOrCreate(
+            ['email' => 'galuh.spk32.qa@telkomuniversity.ac.id'],
+            [
+                'name' => 'Galuh QA Antrean',
+                'nama_lengkap' => 'Galuh QA Antrean',
+                'password' => Hash::make('Telyuji#2026'),
+                'role' => User::ROLE_LABORAN,
+            ]
+        );
+
+        $pemohon = User::updateOrCreate(
+            ['email' => 'pemohon.spk32.qa@student.telkomuniversity.ac.id'],
+            [
+                'name' => 'Pemohon QA Antrean SPK32',
+                'nama_lengkap' => 'Pemohon QA Antrean SPK32',
+                'nomor_induk' => '102022400932',
+                'password' => Hash::make('Telyuji#2026'),
+                'role' => User::ROLE_PEMOHON,
+            ]
+        );
+
+        $tiket = TiketPengujian::updateOrCreate(
+            ['nomor_tiket' => 'TLY-QA-SPK32-0001'],
+            [
+                'user_id' => $pemohon->id,
+                'laboran_in_charge' => $laboranUtama->id,
+                'nama_pemohon' => $pemohon->displayName(),
+                'nim_nip' => $pemohon->nomor_induk,
+                'fakultas' => 'Fakultas Rekayasa Industri (FRI)',
+                'prodi' => 'S1 Sistem Informasi',
+                'nama_sampel' => 'Sampel Uji QA PBI-11/12',
+                'deskripsi_sampel' => 'Perluasan pengujian lepas PIC & penolakan dari Dalam Antrean',
+                'tujuan_pengujian' => 'QA otomatis alur PBI-11 dan PBI-12',
+                'jenis_sampel' => 'fisik',
+                'instrumen' => 'Spektrofotometer UV-Vis',
+                'laboratorium' => 'Lab Material Maju',
+                'status' => TiketPengujian::STATUS_DALAM_ANTREAN,
+                'received_at' => now()->subMinutes(15),
+                'alasan_penolakan' => null,
+                'rejected_at' => null,
+                'tanggal_uji' => now()->toDateString(),
+                'submitted_at' => now()->subHour(),
+            ]
+        );
+
+        $presetAlasan = 'Wadah sampel rusak atau bocor saat diterima di meja laboratorium.';
+
+        try {
+            $this->browse(function (Browser $browser) use ($laboranUtama, $pemohon, $tiket, $presetAlasan) {
+                $browser->driver->manage()->deleteAllCookies();
+
+                // 1. Buka filter Tugas Saya Saja, lihat tiket tertugas, lalu kosongkan PIC -> tampil empty state
+                $browser->loginAs($laboranUtama)
+                    ->visit('/laboran/antrean?tugas_saya=1')
+                    ->waitForText('Antrean Pengujian', 15)
+                    ->waitFor('@banner-tugas-saya', 10)
+                    ->assertSee($tiket->nomor_tiket)
+                    ->assertSeeIn("@pic-badge-{$tiket->nomor_tiket}", '(Saya)');
+
+                $browser->select("@select-pic-{$tiket->nomor_tiket}", '')
+                    ->waitFor('@antrean-status-alert', 15)
+                    ->assertSee('Belum ada tiket aktif yang ditugaskan kepada Anda.');
+
+                $this->assertNull($tiket->fresh()->laboran_in_charge);
+
+                // 2. Kembali ke semua antrean & buka modal penolakan pada tiket berstatus Dalam Antrean
+                $browser->visit('/laboran/antrean?status=antrean')
+                    ->waitFor("@row-antrean-{$tiket->nomor_tiket}", 15)
+                    ->assertPresent("@btn-tolak-{$tiket->nomor_tiket}");
+
+                $browser->script("document.querySelector('[dusk=\"btn-tolak-{$tiket->nomor_tiket}\"]').scrollIntoView({behavior: 'instant', block: 'center'});");
+                $browser->pause(150)
+                    ->click("@btn-tolak-{$tiket->nomor_tiket}")
+                    ->waitFor('@modal-tolak-sampel', 10)
+                    ->assertVisible('@modal-tolak-sampel');
+
+                // Pilih preset alasan pertama via JS/click & verifikasi terisi ke textarea
+                $browser->script("document.querySelector('[data-reject-preset=\"{$presetAlasan}\"]').click();");
+                $browser->pause(100)
+                    ->assertValue('@input-alasan-penolakan', $presetAlasan)
+                    ->click('@btn-konfirmasi-tolak')
+                    ->waitFor('@antrean-status-alert', 15)
+                    ->assertSeeIn('@antrean-status-alert', "Pengajuan tiket {$tiket->nomor_tiket} berhasil ditolak.")
+                    ->assertMissing("@row-antrean-{$tiket->nomor_tiket}");
+
+                $tiket->refresh();
+                $this->assertSame(TiketPengujian::STATUS_DITOLAK, $tiket->status);
+                $this->assertSame($presetAlasan, $tiket->alasan_penolakan);
+
+                $this->assertDatabaseHas('audit_trails', [
+                    'tiket_pengujian_id' => $tiket->id,
+                    'aksi' => AuditTrail::AKSI_TOLAK_SAMPEL,
+                    'status_lama' => TiketPengujian::STATUS_DALAM_ANTREAN,
+                    'status_baru' => TiketPengujian::STATUS_DITOLAK,
+                ]);
+
+                // 3. Verifikasi alasan penolakan preset tampil jelas pada halaman /home Pemohon
+                $browser->driver->manage()->deleteAllCookies();
+                $browser->loginAs($pemohon)
+                    ->visit('/home')
+                    ->waitForText('Daftar Pengujian Sampel', 15)
+                    ->assertPresent("@row-tiket-{$tiket->nomor_tiket}")
+                    ->assertSeeIn("@row-tiket-{$tiket->nomor_tiket}", 'Ditolak')
+                    ->assertVisible("@alasan-penolakan-{$tiket->nomor_tiket}")
+                    ->assertSeeIn("@alasan-penolakan-{$tiket->nomor_tiket}", $presetAlasan);
+            });
+        } finally {
+            $pemohon->notifications()->delete();
+            AuditTrail::where('tiket_pengujian_id', $tiket->id)->delete();
+            $tiket->delete();
+        }
+    }
 }
