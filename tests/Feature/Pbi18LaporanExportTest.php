@@ -6,6 +6,7 @@ use App\Models\TiketPengujian;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -27,7 +28,7 @@ class Pbi18LaporanExportTest extends TestCase
     private function createTiket(
         string $nomorTiket,
         string $status,
-        string $submittedAt,
+        ?string $submittedAt,
         array $overrides = []
     ): TiketPengujian {
         return TiketPengujian::create(array_merge([
@@ -118,6 +119,45 @@ class Pbi18LaporanExportTest extends TestCase
         $this->createTiket('TLY-RPT-END-INCLUSIVE', TiketPengujian::STATUS_MENUNGGU, '2026-10-15 23:59:59');
         $this->createTiket('TLY-RPT-AFTER', TiketPengujian::STATUS_SELESAI, '2026-10-16 00:00:00');
 
+// Fallback: submitted_at NULL, gunakan created_at
+$fallbackTiket = $this->createTiket(
+    'TLY-RPT-CREATED-AT-FALLBACK',
+    TiketPengujian::STATUS_SELESAI,
+    null
+);
+
+// Update langsung karena created_at tidak termasuk $fillable
+DB::table('tiket_pengujian')
+    ->where('id', $fallbackTiket->id)
+    ->update([
+        'created_at' => '2026-10-12 12:00:00',
+    ]);
+
+// Fallback di luar periode harus tetap tidak ditampilkan
+$outsideFallbackTiket = $this->createTiket(
+    'TLY-RPT-CREATED-AT-OUTSIDE',
+    TiketPengujian::STATUS_SELESAI,
+    null
+);
+
+DB::table('tiket_pengujian')
+    ->where('id', $outsideFallbackTiket->id)
+    ->update([
+        'created_at' => '2026-10-08 12:00:00',
+    ]);
+
+        $this->assertDatabaseHas('tiket_pengujian', [
+    'nomor_tiket' => 'TLY-RPT-CREATED-AT-FALLBACK',
+    'submitted_at' => null,
+    'created_at' => '2026-10-12 12:00:00',
+]);
+
+$this->assertDatabaseHas('tiket_pengujian', [
+    'nomor_tiket' => 'TLY-RPT-CREATED-AT-OUTSIDE',
+    'submitted_at' => null,
+    'created_at' => '2026-10-08 12:00:00',
+]);
+
         $response = $this->actingAs($admin)->get(route('admin.laporan.index', [
             'start_date' => '2026-10-10',
             'end_date' => '2026-10-15',
@@ -128,7 +168,9 @@ class Pbi18LaporanExportTest extends TestCase
             ->assertSee('TLY-RPT-END-INCLUSIVE')
             ->assertDontSee('TLY-RPT-BEFORE')
             ->assertDontSee('TLY-RPT-AFTER')
-            ->assertSee('dusk="active-filters-indicator"', false);
+            ->assertSee('dusk="active-filters-indicator"', false)
+            ->assertSee('TLY-RPT-CREATED-AT-FALLBACK')
+            ->assertDontSee('TLY-RPT-CREATED-AT-OUTSIDE');
     }
 
     public function test_filter_status_dan_kombinasi_tanggal_status_bekerja(): void
@@ -194,7 +236,7 @@ class Pbi18LaporanExportTest extends TestCase
         $admin = $this->createUser(User::ROLE_ADMIN, 'admin.exp@telkomuniversity.ac.id', 'Admin Export');
 
         $this->createTiket('TLY-EXP-OK', TiketPengujian::STATUS_SELESAI, '2026-10-12 09:30:00', [
-            'nama_pemohon' => 'Nabila Rizki',
+            'nama_pemohon' => 'Nabila Rizky',
             'nim_nip' => '102022400188',
             'fakultas' => 'Fakultas Rekayasa Industri (FRI)',
             'nama_sampel' => 'Polimer Uji A',
@@ -232,7 +274,7 @@ class Pbi18LaporanExportTest extends TestCase
         $this->assertSame("PK\x03\x04", substr($xlsxBinary, 0, 4), 'Header XLSX harus berupa ZIP PK signature.');
         $sheetXml = $this->extractXlsxSheetText($xlsxBinary);
         $this->assertStringContainsString('TLY-EXP-OK', $sheetXml);
-        $this->assertStringContainsString('Nabila Rizki', $sheetXml);
+        $this->assertStringContainsString('Nabila Rizky', $sheetXml);
         $this->assertStringContainsString('Polimer Uji A', $sheetXml);
         $this->assertStringContainsString('FTIR Spectroscopy', $sheetXml);
         $this->assertStringNotContainsString('TLY-EXP-SKIP-STATUS', $sheetXml);
@@ -254,7 +296,7 @@ class Pbi18LaporanExportTest extends TestCase
         $this->assertStringContainsString('/Type /Page', $pdfBinary);
         $this->assertStringContainsString('LAPORAN RIWAYAT PENGUJIAN LABORATORIUM', $pdfBinary);
         $this->assertStringContainsString('TLY-EXP-OK', $pdfBinary);
-        $this->assertStringContainsString('Nabila Rizki', $pdfBinary);
+        $this->assertStringContainsString('Nabila Rizky', $pdfBinary);
         $this->assertStringNotContainsString('TLY-EXP-SKIP-STATUS', $pdfBinary);
         $this->assertStringNotContainsString('TLY-EXP-SKIP-DATE', $pdfBinary);
     }
