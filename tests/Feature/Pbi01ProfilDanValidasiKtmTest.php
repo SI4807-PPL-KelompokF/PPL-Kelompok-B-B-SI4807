@@ -381,4 +381,139 @@ class Pbi01ProfilDanValidasiKtmTest extends TestCase
         $this->assertNull($laboran->foto_identitas);
         Notification::assertNothingSent();
     }
+
+    public function test_avatar_multi_peran_hapus_ikon_gembok_dan_conditional_lock_identitas(): void
+    {
+        Storage::fake('public');
+
+        Fakultas::seedDefaultData();
+        $fakultas = Fakultas::with('prodi')->firstOrFail();
+        $prodi = $fakultas->prodi->firstOrFail();
+        $prodiLain = Prodi::create([
+            'fakultas_id' => $fakultas->id,
+            'nama_prodi' => 'S1 Teknik Industri',
+            'jenjang' => 'S1',
+        ]);
+
+        // 1. Pemohon dengan KTM tervalidasi: navbar tampilkan inisial tanpa ikon gembok,
+        //    upload avatar berhasil & menggantikan file lama, serta identitas terkunci.
+        $pemohon = User::create([
+            'name' => 'Syalfa Oktaviana',
+            'nama_lengkap' => 'Syalfa Oktaviana',
+            'email' => 'syalfa.lock@student.telkomuniversity.ac.id',
+            'password' => bcrypt('Password123!'),
+            'role' => User::ROLE_PEMOHON,
+            'nomor_induk' => '102022400230',
+            'fakultas_id' => $fakultas->nama_fakultas,
+            'prodi_id' => $prodi->nama_prodi,
+            'status_validasi_ktm' => 'Tervalidasi',
+        ]);
+
+        $this->actingAs($pemohon)
+            ->get(route('profil.show'))
+            ->assertOk()
+            ->assertSee('dusk="nav-user-avatar"', false)
+            ->assertSee('SO')
+            ->assertDontSee('dusk="nav-change-password"', false);
+
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        $avatar1 = UploadedFile::fake()->createWithContent('avatar1.png', $pngBytes);
+
+        $this->actingAs($pemohon)
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Syalfa Oktaviana Putri',
+                'nomor_induk' => '999999999999', // coba ubah meski KTM tervalidasi
+                'no_telepon' => '081234567890',
+                'fakultas_id' => 'Fakultas Lain',
+                'prodi_id' => $prodiLain->nama_prodi,
+                'avatar' => $avatar1,
+            ])
+            ->assertRedirect(route('profil.show'))
+            ->assertSessionHas('status');
+
+        $pemohon->refresh();
+        $firstAvatarPath = $pemohon->avatar;
+        $this->assertNotNull($firstAvatarPath);
+        Storage::disk('public')->assertExists($firstAvatarPath);
+        // Terkunci: tetap nilai lama
+        $this->assertSame('102022400230', $pemohon->nomor_induk);
+        $this->assertSame($prodi->fakultas->nama_fakultas, $pemohon->fakultas_id);
+        $this->assertSame($prodi->nama_prodi, $pemohon->prodi_id);
+        // Nama, no_telepon, avatar tetap terbarui
+        $this->assertSame('Syalfa Oktaviana Putri', $pemohon->nama_lengkap);
+        $this->assertSame('081234567890', $pemohon->no_telepon);
+
+        // Ganti avatar -> avatar lama terhapus
+        $avatar2 = UploadedFile::fake()->createWithContent('avatar2.png', $pngBytes);
+        $this->actingAs($pemohon)
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Syalfa Oktaviana Putri',
+                'no_telepon' => '081234567891',
+                'avatar' => $avatar2,
+            ])
+            ->assertRedirect(route('profil.show'));
+
+        $pemohon->refresh();
+        Storage::disk('public')->assertMissing($firstAvatarPath);
+        Storage::disk('public')->assertExists($pemohon->avatar);
+
+        // 2. Laboran dengan nomor_induk kosong -> dapat diisi sekali, lalu terkunci
+        $laboran = User::create([
+            'name' => 'Raka Pratama',
+            'nama_lengkap' => 'Raka Pratama',
+            'email' => 'raka.lock@telkomuniversity.ac.id',
+            'password' => bcrypt('Password123!'),
+            'role' => User::ROLE_LABORAN,
+            'nomor_induk' => null,
+        ]);
+
+        $this->actingAs($laboran)
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Raka Pratama, S.T.',
+                'nomor_induk' => 'LAB-NEW-001',
+                'no_telepon' => '081200001111',
+            ])
+            ->assertRedirect(route('profil.show'));
+
+        $this->assertSame('LAB-NEW-001', $laboran->fresh()->nomor_induk);
+
+        // Setelah terisi, nomor_induk Laboran terkunci
+        $this->actingAs($laboran->fresh())
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Raka Pratama, S.T.',
+                'nomor_induk' => 'LAB-HIJACK-999',
+                'no_telepon' => '081200002222',
+            ])
+            ->assertRedirect(route('profil.show'));
+
+        $laboran->refresh();
+        $this->assertSame('LAB-NEW-001', $laboran->nomor_induk);
+        $this->assertSame('081200002222', $laboran->no_telepon);
+
+        // 3. Admin dengan nomor_induk sudah terisi -> terkunci, avatar & no_telepon tetap bisa diperbarui
+        $admin = User::create([
+            'name' => 'Admin Lab',
+            'nama_lengkap' => 'Admin Lab',
+            'email' => 'admin.lock@telkomuniversity.ac.id',
+            'password' => bcrypt('Password123!'),
+            'role' => User::ROLE_ADMIN,
+            'nomor_induk' => 'ADM-001',
+        ]);
+
+        $avatarAdmin = UploadedFile::fake()->createWithContent('admin.png', $pngBytes);
+        $this->actingAs($admin)
+            ->put(route('profil.update'), [
+                'nama_lengkap' => 'Admin Lab Utama',
+                'nomor_induk' => 'ADM-999',
+                'no_telepon' => '081355556666',
+                'avatar' => $avatarAdmin,
+            ])
+            ->assertRedirect(route('profil.show'));
+
+        $admin->refresh();
+        $this->assertSame('ADM-001', $admin->nomor_induk);
+        $this->assertSame('081355556666', $admin->no_telepon);
+        $this->assertNotNull($admin->avatar);
+        Storage::disk('public')->assertExists($admin->avatar);
+    }
 }

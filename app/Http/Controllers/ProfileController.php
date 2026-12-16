@@ -42,17 +42,27 @@ class ProfileController extends Controller
     {
         $user = Auth::user();
         $isPemohon = $user->isPemohon();
+        $isKtmVerifiedLock = $isPemohon && $user->isValidasiKtm();
+        $isStaffNomorIndukLock = !$isPemohon && !empty($user->nomor_induk);
+        $isNomorIndukLocked = $isKtmVerifiedLock || $isStaffNomorIndukLock;
 
         $rules = [
             'nama_lengkap' => ['required', 'string', 'max:150'],
-            'nomor_induk'  => [
+            'no_telepon'   => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{8,20}$/'],
+            'avatar'       => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ];
+
+        if (!$isNomorIndukLocked) {
+            $rules['nomor_induk'] = [
                 'required', 'string', 'max:50',
                 Rule::unique('users', 'nomor_induk')->ignore($user->id),
-            ],
-            'no_telepon'   => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{8,20}$/'],
-            'fakultas_id'  => [$isPemohon ? 'required' : 'nullable', 'string', 'max:150'],
-            'prodi_id'     => [$isPemohon ? 'required' : 'nullable', 'string', 'max:150'],
-        ];
+            ];
+        }
+
+        if (!$isKtmVerifiedLock) {
+            $rules['fakultas_id'] = [$isPemohon ? 'required' : 'nullable', 'string', 'max:150'];
+            $rules['prodi_id']    = [$isPemohon ? 'required' : 'nullable', 'string', 'max:150'];
+        }
 
         if ($isPemohon) {
             $rules['foto_identitas'] = ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'];
@@ -66,6 +76,9 @@ class ProfileController extends Controller
             'nomor_induk.unique'    => 'Nomor induk ini sudah digunakan oleh akun lain.',
             'no_telepon.max'        => 'Nomor telepon maksimal 20 karakter.',
             'no_telepon.regex'      => 'Format nomor telepon tidak valid (8-20 karakter: angka, +, -, spasi, atau tanda kurung).',
+            'avatar.image'          => 'Foto profil harus berupa file gambar.',
+            'avatar.mimes'          => 'Format foto profil harus JPG, JPEG, PNG, atau WEBP.',
+            'avatar.max'            => 'Ukuran foto profil maksimal 2 MB.',
             'fakultas_id.required'  => 'Pilih fakultas asal terlebih dahulu.',
             'prodi_id.required'     => 'Pilih program studi terlebih dahulu.',
             'foto_identitas.mimes'  => 'Format berkas KTM harus JPG, PNG, atau PDF.',
@@ -74,27 +87,32 @@ class ProfileController extends Controller
 
         $validated = $request->validate($rules, $messages);
 
-        $fakultasId = $validated['fakultas_id'] ?? null;
-        $prodiId    = $validated['prodi_id'] ?? null;
-        $map        = $this->getFakultasProdiMap();
-
-        if ($isPemohon) {
-            if (!isset($map[$fakultasId]) || !in_array($prodiId, $map[$fakultasId], true)) {
-                return back()
-                    ->withInput()
-                    ->withErrors(['prodi_id' => 'Program studi tidak sesuai dengan fakultas yang dipilih.']);
-            }
+        if ($isKtmVerifiedLock) {
+            $fakultasId = $user->fakultas_id;
+            $prodiId    = $user->prodi_id;
         } else {
-            if (!empty($fakultasId) && !isset($map[$fakultasId])) {
-                return back()
-                    ->withInput()
-                    ->withErrors(['fakultas_id' => 'Fakultas yang dipilih tidak valid.']);
-            }
+            $fakultasId = $validated['fakultas_id'] ?? null;
+            $prodiId    = $validated['prodi_id'] ?? null;
+            $map        = $this->getFakultasProdiMap();
 
-            if (!empty($prodiId) && (empty($fakultasId) || !isset($map[$fakultasId]) || !in_array($prodiId, $map[$fakultasId], true))) {
-                return back()
-                    ->withInput()
-                    ->withErrors(['prodi_id' => 'Program studi tidak sesuai dengan fakultas yang dipilih.']);
+            if ($isPemohon) {
+                if (!isset($map[$fakultasId]) || !in_array($prodiId, $map[$fakultasId], true)) {
+                    return back()
+                        ->withInput()
+                        ->withErrors(['prodi_id' => 'Program studi tidak sesuai dengan fakultas yang dipilih.']);
+                }
+            } else {
+                if (!empty($fakultasId) && !isset($map[$fakultasId])) {
+                    return back()
+                        ->withInput()
+                        ->withErrors(['fakultas_id' => 'Fakultas yang dipilih tidak valid.']);
+                }
+
+                if (!empty($prodiId) && (empty($fakultasId) || !isset($map[$fakultasId]) || !in_array($prodiId, $map[$fakultasId], true))) {
+                    return back()
+                        ->withInput()
+                        ->withErrors(['prodi_id' => 'Program studi tidak sesuai dengan fakultas yang dipilih.']);
+                }
             }
         }
 
@@ -102,11 +120,20 @@ class ProfileController extends Controller
         $updatePayload = [
             'name'         => $validated['nama_lengkap'],
             'nama_lengkap' => $validated['nama_lengkap'],
-            'nomor_induk'  => $validated['nomor_induk'],
+            'nomor_induk'  => $isNomorIndukLocked ? $user->nomor_induk : $validated['nomor_induk'],
             'no_telepon'   => $validated['no_telepon'] ?? null,
             'fakultas_id'  => $fakultasId,
             'prodi_id'     => $prodiId,
         ];
+
+        // Handle unggah foto profil (berlaku untuk semua peran)
+        if ($request->hasFile('avatar')) {
+            if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
+                Storage::disk('public')->delete($user->avatar);
+            }
+
+            $updatePayload['avatar'] = $request->file('avatar')->store('avatars/' . $user->id, 'public');
+        }
 
         // Handle unggah foto identitas & notifikasi KTM khusus untuk Pemohon
         $uploadedNewKtm = $isPemohon && $request->hasFile('foto_identitas');

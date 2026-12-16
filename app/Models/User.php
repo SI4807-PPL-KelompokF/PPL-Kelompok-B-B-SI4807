@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -37,6 +38,7 @@ class User extends Authenticatable
         'role',
         'nomor_induk',
         'no_telepon',
+        'avatar',
         'fakultas_id',
         'prodi_id',
         'foto_identitas',
@@ -190,6 +192,36 @@ class User extends Authenticatable
             && !empty($this->nomor_induk)
             && !empty($this->fakultas_id)
             && !empty($this->prodi_id);
+    }
+
+    /**
+     * URL publik foto profil jika tersedia di disk public.
+     */
+    public function avatarUrl(): ?string
+    {
+        if (empty($this->avatar) || !Storage::disk('public')->exists($this->avatar)) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($this->avatar);
+    }
+
+    /**
+     * Maksimal 2 huruf inisial nama pengguna untuk fallback avatar.
+     */
+    public function initials(): string
+    {
+        $source = trim((string) ($this->name ?: $this->nama_lengkap));
+        if ($source === '') {
+            return 'U';
+        }
+
+        $parts = preg_split('/\s+/', $source, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($parts) === 1) {
+            return mb_strtoupper(mb_substr($parts[0], 0, 2));
+        }
+
+        return mb_strtoupper(mb_substr($parts[0], 0, 1) . mb_substr($parts[1], 0, 1));
     }
 
     /**

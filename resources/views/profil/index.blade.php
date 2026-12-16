@@ -2,12 +2,17 @@
 
 @section('content')
 @php
-    $isAdmin     = $user->isAdmin();
-    $isLaboran   = $user->isLaboran();
-    $isPemohon   = $user->isPemohon();
-    $isValidated = $user->isValidasiKtm();
-    $isRejected  = $user->isKtmDitolak();
-    $homeUrl     = $user->homeRoute();
+    $isAdmin               = $user->isAdmin();
+    $isLaboran             = $user->isLaboran();
+    $isPemohon             = $user->isPemohon();
+    $isValidated           = $user->isValidasiKtm();
+    $isRejected            = $user->isKtmDitolak();
+    $isKtmVerifiedLock     = $isPemohon && $isValidated;
+    $isStaffNomorIndukLock = !$isPemohon && !empty($user->nomor_induk);
+    $isNomorIndukLocked    = $isKtmVerifiedLock || $isStaffNomorIndukLock;
+    $avatarUrl             = $user->avatarUrl();
+    $userInitials          = $user->initials();
+    $homeUrl               = $user->homeRoute();
 
     if ($isAdmin) {
         $pageTitle       = 'Profil & Pengaturan Akun Admin';
@@ -97,7 +102,7 @@
             </div>
         @endif
 
-        @if ($errors->any() && !$errors->has('foto_identitas') && !$errors->has('nama_lengkap') && !$errors->has('nomor_induk') && !$errors->has('no_telepon') && !$errors->has('fakultas_id') && !$errors->has('prodi_id'))
+        @if ($errors->any() && !$errors->has('avatar') && !$errors->has('foto_identitas') && !$errors->has('nama_lengkap') && !$errors->has('nomor_induk') && !$errors->has('no_telepon') && !$errors->has('fakultas_id') && !$errors->has('prodi_id'))
             <div class="tu-alert tu-alert--danger" role="alert">
                 {{ $errors->first() }}
             </div>
@@ -117,12 +122,48 @@
                     </div>
                 </div>
 
-                <form action="{{ route('profil.update') }}" method="POST" @if($isPemohon) enctype="multipart/form-data" @endif id="form-profil" class="p-6 space-y-5" novalidate>
+                <form action="{{ route('profil.update') }}" method="POST" enctype="multipart/form-data" id="form-profil" class="p-6 space-y-5" novalidate>
                     @csrf
                     @method('PUT')
 
+                    <!-- Foto Profil / Avatar (Semua Peran) -->
+                    <div class="rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-950/60 p-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                            <div id="avatar-preview-box" dusk="profil-avatar-preview" class="relative inline-flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-red-200 bg-red-50 text-lg font-extrabold text-[#800000] dark:border-red-800/70 dark:bg-red-950/70 dark:text-red-200">
+                                @if ($avatarUrl)
+                                    <img id="avatar-preview-img" src="{{ $avatarUrl }}" alt="Foto Profil {{ $user->displayName() }}" class="h-full w-full object-cover">
+                                    <span id="avatar-preview-initials" class="hidden">{{ $userInitials }}</span>
+                                @else
+                                    <img id="avatar-preview-img" src="" alt="" class="hidden h-full w-full object-cover">
+                                    <span id="avatar-preview-initials">{{ $userInitials }}</span>
+                                @endif
+                            </div>
+
+                            <div class="flex-1 min-w-0 space-y-1.5">
+                                <label for="avatar" class="block text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                    Foto Profil <span class="text-xs font-normal text-gray-500 dark:text-gray-400">(Opsional)</span>
+                                </label>
+                                <input
+                                    type="file"
+                                    id="avatar"
+                                    name="avatar"
+                                    dusk="input-avatar"
+                                    accept="image/jpeg,image/png,image/webp,image/*"
+                                    onchange="previewAvatarFile(this)"
+                                    class="block w-full text-xs text-gray-700 dark:text-gray-200 file:mr-3 file:rounded-md file:border file:border-gray-300 dark:file:border-gray-700 file:bg-white dark:file:bg-gray-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-gray-800 dark:file:text-gray-100 hover:file:bg-gray-100 dark:hover:file:bg-gray-700 cursor-pointer"
+                                >
+                                <p class="text-xs text-gray-600 dark:text-gray-400">
+                                    JPG, JPEG, PNG, atau WEBP &middot; Maks. 2 MB. Jika kosong, sistem menampilkan inisial nama Anda.
+                                </p>
+                                @error('avatar')
+                                    <p class="tu-error">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+
                     <div>
-                        <label for="nama_lengkap" class="tu-label">
+                        <label for="nama_lengkap" class="tu-label dark:text-gray-200">
                             Nama Lengkap <span class="text-racing-red">*</span>
                         </label>
                         <input
@@ -130,7 +171,7 @@
                             id="nama_lengkap"
                             name="nama_lengkap"
                             dusk="input-nama-lengkap"
-                            class="tu-input @error('nama_lengkap') is-invalid @enderror"
+                            class="tu-input dark:bg-gray-950 dark:text-gray-100 dark:border-gray-700 dark:placeholder-gray-500 @error('nama_lengkap') is-invalid @enderror"
                             value="{{ old('nama_lengkap', $user->nama_lengkap ?? $user->name) }}"
                             placeholder="Masukkan nama lengkap sesuai identitas resmi"
                             maxlength="150"
@@ -144,7 +185,7 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div>
-                            <label for="nomor_induk" class="tu-label">
+                            <label for="nomor_induk" class="tu-label dark:text-gray-200">
                                 {{ $nomorIndukLabel }} <span class="text-racing-red">*</span>
                             </label>
                             <input
@@ -152,28 +193,33 @@
                                 id="nomor_induk"
                                 name="nomor_induk"
                                 dusk="input-nomor-induk"
-                                class="tu-input tu-mono @error('nomor_induk') is-invalid @enderror"
+                                class="tu-input tu-mono {{ $isNomorIndukLocked ? 'opacity-80 cursor-not-allowed bg-gray-100 text-gray-700 border-gray-300 dark:bg-gray-800/80 dark:text-gray-200 dark:border-gray-700' : 'dark:bg-gray-950 dark:text-gray-100 dark:border-gray-700 dark:placeholder-gray-500' }} @error('nomor_induk') is-invalid @enderror"
                                 value="{{ old('nomor_induk', $user->nomor_induk) }}"
                                 placeholder="{{ $nomorIndukHint }}"
                                 maxlength="50"
-                                required
+                                @if($isNomorIndukLocked) disabled readonly @else required @endif
                                 autocomplete="off"
                             >
+                            @if ($isKtmVerifiedLock)
+                                <p class="text-xs text-gray-600 dark:text-gray-400 mt-1.5">Terkunci karena status KTM sudah tervalidasi.</p>
+                            @elseif ($isStaffNomorIndukLock)
+                                <p class="text-xs text-gray-600 dark:text-gray-400 mt-1.5">Identitas resmi akun sudah terdaftar dan terkunci.</p>
+                            @endif
                             @error('nomor_induk')
                                 <p class="tu-error">{{ $message }}</p>
                             @enderror
                         </div>
 
                         <div>
-                            <label for="no_telepon" class="tu-label">
-                                Nomor Telepon / WhatsApp <span class="text-xs font-normal text-gray-400 dark:text-gray-500">(Opsional)</span>
+                            <label for="no_telepon" class="tu-label dark:text-gray-200">
+                                Nomor Telepon / WhatsApp <span class="text-xs font-normal text-gray-500 dark:text-gray-400">(Opsional)</span>
                             </label>
                             <input
                                 type="tel"
                                 id="no_telepon"
                                 name="no_telepon"
                                 dusk="input-no-telepon"
-                                class="tu-input tu-mono @error('no_telepon') is-invalid @enderror"
+                                class="tu-input tu-mono dark:bg-gray-950 dark:text-gray-100 dark:border-gray-700 dark:placeholder-gray-500 @error('no_telepon') is-invalid @enderror"
                                 value="{{ old('no_telepon', $user->no_telepon) }}"
                                 placeholder="Contoh: +62 812-3456-7890"
                                 maxlength="20"
@@ -186,33 +232,33 @@
                     </div>
 
                     <div>
-                        <label for="email_institusi" class="tu-label">Email Institusi</label>
+                        <label for="email_institusi" class="tu-label dark:text-gray-200">Email Institusi</label>
                         <input
                             type="email"
                             id="email_institusi"
                             dusk="input-email-institusi"
-                            class="tu-input opacity-75 cursor-not-allowed bg-gray-100 dark:bg-gray-800/70 dark:text-gray-300"
+                            class="tu-input opacity-80 cursor-not-allowed bg-gray-100 text-gray-700 border-gray-300 dark:bg-gray-800/80 dark:text-gray-200 dark:border-gray-700"
                             value="{{ $user->email }}"
                             disabled
                             readonly
                             aria-describedby="email-profile-hint"
                         >
-                        <p id="email-profile-hint" class="text-xs text-gray-500 dark:text-gray-400 mt-1.5">
+                        <p id="email-profile-hint" class="text-xs text-gray-600 dark:text-gray-400 mt-1.5">
                             Email institusi terhubung dengan akun dan tidak dapat diubah.
                         </p>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div>
-                            <label for="fakultas_id" class="tu-label">
-                                Fakultas @if ($isPemohon)<span class="text-racing-red">*</span>@else<span class="text-xs font-normal text-gray-400 dark:text-gray-500">(Opsional)</span>@endif
+                            <label for="fakultas_id" class="tu-label dark:text-gray-200">
+                                Fakultas @if ($isPemohon)<span class="text-racing-red">*</span>@else<span class="text-xs font-normal text-gray-500 dark:text-gray-400">(Opsional)</span>@endif
                             </label>
                             <select
                                 id="fakultas_id"
                                 name="fakultas_id"
                                 dusk="select-fakultas"
-                                class="tu-input @error('fakultas_id') is-invalid @enderror"
-                                @if($isPemohon) required @endif
+                                class="tu-input {{ $isKtmVerifiedLock ? 'opacity-80 cursor-not-allowed bg-gray-100 text-gray-700 border-gray-300 dark:bg-gray-800/80 dark:text-gray-200 dark:border-gray-700' : 'dark:bg-gray-950 dark:text-gray-100 dark:border-gray-700' }} @error('fakultas_id') is-invalid @enderror"
+                                @if($isKtmVerifiedLock) disabled @elseif($isPemohon) required @endif
                                 onchange="updateProdiOptions()"
                             >
                                 <option value="">-- Pilih Fakultas --</option>
@@ -228,15 +274,15 @@
                         </div>
 
                         <div>
-                            <label for="prodi_id" class="tu-label">
-                                Program Studi @if ($isPemohon)<span class="text-racing-red">*</span>@else<span class="text-xs font-normal text-gray-400 dark:text-gray-500">(Opsional)</span>@endif
+                            <label for="prodi_id" class="tu-label dark:text-gray-200">
+                                Program Studi @if ($isPemohon)<span class="text-racing-red">*</span>@else<span class="text-xs font-normal text-gray-500 dark:text-gray-400">(Opsional)</span>@endif
                             </label>
                             <select
                                 id="prodi_id"
                                 name="prodi_id"
                                 dusk="select-prodi"
-                                class="tu-input @error('prodi_id') is-invalid @enderror"
-                                @if($isPemohon) required @endif
+                                class="tu-input {{ $isKtmVerifiedLock ? 'opacity-80 cursor-not-allowed bg-gray-100 text-gray-700 border-gray-300 dark:bg-gray-800/80 dark:text-gray-200 dark:border-gray-700' : 'dark:bg-gray-950 dark:text-gray-100 dark:border-gray-700' }} @error('prodi_id') is-invalid @enderror"
+                                @if($isKtmVerifiedLock) disabled @elseif($isPemohon) required @endif
                             >
                                 <option value="">-- Pilih Program Studi --</option>
                             </select>
@@ -245,6 +291,12 @@
                             @enderror
                         </div>
                     </div>
+
+                    @if ($isKtmVerifiedLock)
+                        <p class="text-xs text-gray-600 dark:text-gray-400">
+                            Fakultas dan Program Studi terkunci karena KTM Anda sudah tervalidasi oleh Laboran.
+                        </p>
+                    @endif
 
                     <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-800">
                         <a href="{{ $homeUrl }}" class="tu-btn tu-btn--ghost tu-btn--sm">Batal</a>
@@ -563,6 +615,26 @@
 
         const dropzone = document.getElementById('dropzone');
         if (dropzone) dropzone.classList.add('hidden');
+    }
+
+    function previewAvatarFile(input) {
+        if (!input.files || !input.files[0]) return;
+        const file = input.files[0];
+        const maxBytes = 2 * 1024 * 1024;
+        if (file.size > maxBytes) {
+            alert('Ukuran foto profil melebihi batas 2 MB.');
+            input.value = '';
+            return;
+        }
+        const img = document.getElementById('avatar-preview-img');
+        const initials = document.getElementById('avatar-preview-initials');
+        if (img) {
+            img.src = URL.createObjectURL(file);
+            img.classList.remove('hidden');
+        }
+        if (initials) {
+            initials.classList.add('hidden');
+        }
     }
 
     function clearFileInput() {
