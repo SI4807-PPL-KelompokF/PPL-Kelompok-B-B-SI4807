@@ -402,9 +402,10 @@ class LaboranAntreanTest extends DuskTestCase
 
                 // 5. Login sebagai Pemohon dan verifikasi alasan penolakan tampil di /home (Light & Dark Mode)
                 $browser->driver->manage()->deleteAllCookies();
+
                 $browser->loginAs($pemohon)
                     ->visit('/home')
-                    ->waitForText('Daftar Pengujian Sampel Terkini', 15)
+                    ->waitForText('Daftar Pengujian Sampel', 15)
                     ->assertPresent("@row-tiket-{$tiket->nomor_tiket}")
                     ->assertSeeIn("@row-tiket-{$tiket->nomor_tiket}", 'Ditolak')
                     ->assertVisible("@alasan-penolakan-{$tiket->nomor_tiket}")

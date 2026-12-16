@@ -12,6 +12,12 @@ class UploadHasilUjiRequest extends FormRequest
     public const ALLOWED_EXTENSIONS = ['pdf', 'xlsx', 'xls'];
     public const MAX_SIZE_KB = 5120; // 5 MB
 
+    private const MAGIC_SIGNATURES = [
+        'pdf' => ['prefix' => '%PDF-', 'error' => 'Isi berkas tidak valid sebagai dokumen PDF.'],
+        'xlsx' => ['prefix' => 'PK', 'error' => 'Isi berkas tidak valid sebagai dokumen Excel (.xlsx).'],
+        'xls' => ['prefix' => "\xD0\xCF\x11\xE0", 'error' => 'Isi berkas tidak valid sebagai dokumen Excel (.xls).'],
+    ];
+
     public function authorize(): bool
     {
         return $this->user() !== null && $this->user()->isLaboran();
@@ -24,49 +30,65 @@ class UploadHasilUjiRequest extends FormRequest
                 'required',
                 'file',
                 'max:' . self::MAX_SIZE_KB,
-                function ($attribute, $value, $fail) {
-                    $ext = strtolower((string) $value->getClientOriginalExtension());
-
-                    if (!in_array($ext, self::ALLOWED_EXTENSIONS, true)) {
-                        $fail('Format berkas ditolak. Gunakan PDF atau Excel (.xlsx / .xls).');
-                        return;
-                    }
-
-                    if ((int) $value->getSize() <= 0) {
-                        $fail('Berkas hasil uji kosong atau rusak.');
-                        return;
-                    }
-
-                    $realPath = $value->getRealPath();
-                    if ($realPath && is_file($realPath)) {
-                        $handle = @fopen($realPath, 'rb');
-                        $header = $handle ? (string) fread($handle, 8) : '';
-                        if ($handle) {
-                            fclose($handle);
-                        }
-
-                        // Verifikasi magic bytes apabila berkas berisi konten biner nyata (bukan stub nol pengujian)
-                        if ($header !== '' && trim($header, "\0") !== '') {
-                            if ($ext === 'pdf' && strncmp($header, '%PDF-', 5) !== 0) {
-                                $fail('Isi berkas tidak valid sebagai dokumen PDF.');
-                                return;
-                            }
-
-                            if ($ext === 'xlsx' && strncmp($header, 'PK', 2) !== 0) {
-                                $fail('Isi berkas tidak valid sebagai dokumen Excel (.xlsx).');
-                                return;
-                            }
-
-                            if ($ext === 'xls' && strncmp($header, "\xD0\xCF\x11\xE0", 4) !== 0) {
-                                $fail('Isi berkas tidak valid sebagai dokumen Excel (.xls).');
-                                return;
-                            }
-                        }
-                    }
-                },
+                fn ($attribute, $value, $fail) => $this->validateUploadedFile($value, $fail),
             ],
             'catatan_laboran' => ['nullable', 'string', 'max:500'],
         ];
+    }
+
+    private function validateUploadedFile($value, callable $fail): void
+    {
+        $ext = strtolower((string) $value->getClientOriginalExtension());
+
+        if (!in_array($ext, self::ALLOWED_EXTENSIONS, true)) {
+            $fail('Format berkas ditolak. Gunakan PDF atau Excel (.xlsx / .xls).');
+            return;
+        }
+
+        if ((int) $value->getSize() <= 0) {
+            $fail('Berkas hasil uji kosong atau rusak.');
+            return;
+        }
+
+        $header = $this->readFileHeader($value->getRealPath());
+        $magicError = $this->validateMagicBytes($ext, $header);
+
+        if ($magicError !== null) {
+            $fail($magicError);
+        }
+    }
+
+    private function readFileHeader($realPath): string
+    {
+        if (!$realPath || !is_file($realPath)) {
+            return '';
+        }
+
+        $handle = @fopen($realPath, 'rb');
+        if (!$handle) {
+            return '';
+        }
+
+        $header = (string) fread($handle, 8);
+        fclose($handle);
+
+        return $header;
+    }
+
+    private function validateMagicBytes(string $ext, string $header): ?string
+    {
+        if ($header === '' || trim($header, "\0") === '') {
+            return null;
+        }
+
+        $rule = self::MAGIC_SIGNATURES[$ext] ?? null;
+        if ($rule === null) {
+            return null;
+        }
+
+        return strncmp($header, $rule['prefix'], strlen($rule['prefix'])) === 0
+            ? null
+            : $rule['error'];
     }
 
     public function messages(): array

@@ -23,7 +23,7 @@ class NotifikasiService
         return Schema::hasTable('notifications');
     }
 
-    private function sendToUsers($users, TelyujiActivityNotification $notification): void
+    private function sendActivity($users, array $payload): void
     {
         if (!$this->notificationsReady()) {
             return;
@@ -38,7 +38,7 @@ class NotifikasiService
             return;
         }
 
-        Notification::send($recipients, $notification);
+        Notification::send($recipients, new TelyujiActivityNotification($payload));
     }
 
     private function allLaboran()
@@ -60,6 +60,11 @@ class NotifikasiService
         return Route::has($name) ? route($name, $parameters, false) : $fallback;
     }
 
+    private function ticketShowUrl(TiketPengujian $tiket): string
+    {
+        return $this->safeRoute('pengajuan.show', [$tiket->nomor_tiket], '/pengajuan/' . $tiket->nomor_tiket);
+    }
+
     /**
      * Pemohon menerima notifikasi saat KTM disetujui Laboran.
      */
@@ -67,17 +72,14 @@ class NotifikasiService
     {
         $aktor = $laboran ? $laboran->displayName() : 'Laboran';
 
-        $this->sendToUsers(
-            [$pemohon],
-            new TelyujiActivityNotification(
-                'ktm_approved',
-                'Identitas & KTM Tervalidasi',
-                "Berkas KTM Anda telah disetujui oleh {$aktor}. Anda siap mengajukan pengujian laboratorium.",
-                $this->safeRoute('profil.show', [], '/profil'),
-                'success',
-                ['user_id' => $pemohon->id, 'status_ktm' => 'Tervalidasi']
-            )
-        );
+        $this->sendActivity([$pemohon], [
+            'category' => 'ktm_approved',
+            'title' => 'Identitas & KTM Tervalidasi',
+            'message' => "Berkas KTM Anda telah disetujui oleh {$aktor}. Anda siap mengajukan pengujian laboratorium.",
+            'url' => $this->safeRoute('profil.show', [], '/profil'),
+            'tone' => 'success',
+            'meta' => ['user_id' => $pemohon->id, 'status_ktm' => 'Tervalidasi'],
+        ]);
     }
 
     /**
@@ -91,17 +93,14 @@ class NotifikasiService
             ? " Alasan: {$catatan}"
             : ' Silakan unggah ulang foto KTM yang jelas melalui halaman Profil.';
 
-        $this->sendToUsers(
-            [$pemohon],
-            new TelyujiActivityNotification(
-                'ktm_rejected',
-                'Validasi KTM Ditolak',
-                "Pengajuan verifikasi KTM Anda ditolak oleh {$aktor}.{$detail}",
-                $this->safeRoute('profil.show', [], '/profil'),
-                'danger',
-                ['user_id' => $pemohon->id, 'status_ktm' => 'Ditolak']
-            )
-        );
+        $this->sendActivity([$pemohon], [
+            'category' => 'ktm_rejected',
+            'title' => 'Validasi KTM Ditolak',
+            'message' => "Pengajuan verifikasi KTM Anda ditolak oleh {$aktor}.{$detail}",
+            'url' => $this->safeRoute('profil.show', [], '/profil'),
+            'tone' => 'danger',
+            'meta' => ['user_id' => $pemohon->id, 'status_ktm' => 'Ditolak'],
+        ]);
     }
 
     /**
@@ -122,17 +121,14 @@ class NotifikasiService
             ? "Tautan sampel digital \"{$tiket->nama_sampel}\" telah diverifikasi Laboran dan masuk Dalam Antrean."
             : "Sampel fisik \"{$tiket->nama_sampel}\" telah diterima Laboran di meja laboratorium dan masuk Dalam Antrean.";
 
-        $this->sendToUsers(
-            [$owner],
-            new TelyujiActivityNotification(
-                'sampel_diterima',
-                $judul,
-                $pesan,
-                $this->safeRoute('pengajuan.show', [$tiket->nomor_tiket], '/pengajuan/' . $tiket->nomor_tiket),
-                'info',
-                ['nomor_tiket' => $tiket->nomor_tiket, 'status' => $tiket->status, 'mode' => $mode]
-            )
-        );
+        $this->sendActivity([$owner], [
+            'category' => 'sampel_diterima',
+            'title' => $judul,
+            'message' => $pesan,
+            'url' => $this->ticketShowUrl($tiket),
+            'tone' => 'info',
+            'meta' => ['nomor_tiket' => $tiket->nomor_tiket, 'status' => $tiket->status, 'mode' => $mode],
+        ]);
     }
 
     /**
@@ -145,17 +141,14 @@ class NotifikasiService
             return;
         }
 
-        $this->sendToUsers(
-            [$owner],
-            new TelyujiActivityNotification(
-                'sampel_diproses',
-                "Pengujian {$tiket->nomor_tiket} Sedang Berlangsung",
-                "Sampel \"{$tiket->nama_sampel}\" kini sedang diuji menggunakan {$tiket->instrumen}.",
-                $this->safeRoute('pengajuan.show', [$tiket->nomor_tiket], '/pengajuan/' . $tiket->nomor_tiket),
-                'warning',
-                ['nomor_tiket' => $tiket->nomor_tiket, 'status' => $tiket->status]
-            )
-        );
+        $this->sendActivity([$owner], [
+            'category' => 'sampel_diproses',
+            'title' => "Pengujian {$tiket->nomor_tiket} Sedang Berlangsung",
+            'message' => "Sampel \"{$tiket->nama_sampel}\" kini sedang diuji menggunakan {$tiket->instrumen}.",
+            'url' => $this->ticketShowUrl($tiket),
+            'tone' => 'warning',
+            'meta' => ['nomor_tiket' => $tiket->nomor_tiket, 'status' => $tiket->status],
+        ]);
     }
 
     /**
@@ -179,17 +172,14 @@ class NotifikasiService
             ? " Alasan penolakan: {$catatan}"
             : ' Silakan periksa detail tiket dan SOP pengujian untuk mengajukan ulang.';
 
-        $this->sendToUsers(
-            [$owner],
-            new TelyujiActivityNotification(
-                'sampel_ditolak',
-                "Pengajuan {$tiket->nomor_tiket} Ditolak",
-                "Pengajuan sampel \"{$tiket->nama_sampel}\" ditolak.{$detail}",
-                $this->safeRoute('pengajuan.show', [$tiket->nomor_tiket], '/pengajuan/' . $tiket->nomor_tiket),
-                'danger',
-                ['nomor_tiket' => $tiket->nomor_tiket, 'status' => TiketPengujian::STATUS_DITOLAK]
-            )
-        );
+        $this->sendActivity([$owner], [
+            'category' => 'sampel_ditolak',
+            'title' => "Pengajuan {$tiket->nomor_tiket} Ditolak",
+            'message' => "Pengajuan sampel \"{$tiket->nama_sampel}\" ditolak.{$detail}",
+            'url' => $this->ticketShowUrl($tiket),
+            'tone' => 'danger',
+            'meta' => ['nomor_tiket' => $tiket->nomor_tiket, 'status' => TiketPengujian::STATUS_DITOLAK],
+        ]);
     }
 
     /**
@@ -210,21 +200,18 @@ class NotifikasiService
             ? "Dokumen LHU untuk sampel \"{$tiket->nama_sampel}\" telah diperbarui ke versi v{$version} dan siap diunduh."
             : "Pengujian sampel \"{$tiket->nama_sampel}\" telah selesai. Dokumen LHU resmi kini dapat diunduh.";
 
-        $this->sendToUsers(
-            [$owner],
-            new TelyujiActivityNotification(
-                $isRevision ? 'lhu_revised' : 'lhu_published',
-                $title,
-                $message,
-                $this->safeRoute('pengajuan.show', [$tiket->nomor_tiket], '/pengajuan/' . $tiket->nomor_tiket),
-                'success',
-                [
-                    'nomor_tiket' => $tiket->nomor_tiket,
-                    'is_revision' => $isRevision,
-                    'version' => $version,
-                ]
-            )
-        );
+        $this->sendActivity([$owner], [
+            'category' => $isRevision ? 'lhu_revised' : 'lhu_published',
+            'title' => $title,
+            'message' => $message,
+            'url' => $this->ticketShowUrl($tiket),
+            'tone' => 'success',
+            'meta' => [
+                'nomor_tiket' => $tiket->nomor_tiket,
+                'is_revision' => $isRevision,
+                'version' => $version,
+            ],
+        ]);
     }
 
     /**
@@ -257,20 +244,17 @@ class NotifikasiService
             return;
         }
 
-        $this->sendToUsers(
-            $filteredRecipients,
-            new TelyujiActivityNotification(
-                'diskusi_baru',
-                "Pesan Diskusi Baru pada {$tiket->nomor_tiket}",
-                "{$pengirim->displayName()}: \"{$cuplikan}\"",
-                $this->safeRoute('pengajuan.show', [$tiket->nomor_tiket], '/pengajuan/' . $tiket->nomor_tiket),
-                'info',
-                [
-                    'nomor_tiket' => $tiket->nomor_tiket,
-                    'sender_id' => $pengirim->id,
-                ]
-            )
-        );
+        $this->sendActivity($filteredRecipients, [
+            'category' => 'diskusi_baru',
+            'title' => "Pesan Diskusi Baru pada {$tiket->nomor_tiket}",
+            'message' => "{$pengirim->displayName()}: \"{$cuplikan}\"",
+            'url' => $this->ticketShowUrl($tiket),
+            'tone' => 'info',
+            'meta' => [
+                'nomor_tiket' => $tiket->nomor_tiket,
+                'sender_id' => $pengirim->id,
+            ],
+        ]);
     }
 
     /**
@@ -278,17 +262,14 @@ class NotifikasiService
      */
     public function notifyLaboranPengajuanBaru(TiketPengujian $tiket): void
     {
-        $this->sendToUsers(
-            $this->allLaboran(),
-            new TelyujiActivityNotification(
-                'pengajuan_baru',
-                "Pengajuan Baru {$tiket->nomor_tiket}",
-                "{$tiket->nama_pemohon} mengajukan pengujian \"{$tiket->nama_sampel}\" ({$tiket->instrumen}).",
-                $this->safeRoute('laboran.antrean.index', [], '/laboran/antrean'),
-                'info',
-                ['nomor_tiket' => $tiket->nomor_tiket, 'jenis_sampel' => $tiket->jenis_sampel]
-            )
-        );
+        $this->sendActivity($this->allLaboran(), [
+            'category' => 'pengajuan_baru',
+            'title' => "Pengajuan Baru {$tiket->nomor_tiket}",
+            'message' => "{$tiket->nama_pemohon} mengajukan pengujian \"{$tiket->nama_sampel}\" ({$tiket->instrumen}).",
+            'url' => $this->safeRoute('laboran.antrean.index', [], '/laboran/antrean'),
+            'tone' => 'info',
+            'meta' => ['nomor_tiket' => $tiket->nomor_tiket, 'jenis_sampel' => $tiket->jenis_sampel],
+        ]);
     }
 
     /**
@@ -299,16 +280,13 @@ class NotifikasiService
         $nama = $pemohon->displayName();
         $nim = $pemohon->nomor_induk ? " ({$pemohon->nomor_induk})" : '';
 
-        $this->sendToUsers(
-            $this->allLaboran(),
-            new TelyujiActivityNotification(
-                'unggah_ktm_baru',
-                'Unggahan Berkas KTM Baru',
-                "{$nama}{$nim} mengunggah berkas identitas / KTM dan menunggu validasi Laboran.",
-                $this->safeRoute('laboran.validasi.ktm.index', [], '/laboran/validasi-ktm'),
-                'warning',
-                ['pemohon_id' => $pemohon->id]
-            )
-        );
+        $this->sendActivity($this->allLaboran(), [
+            'category' => 'unggah_ktm_baru',
+            'title' => 'Unggahan Berkas KTM Baru',
+            'message' => "{$nama}{$nim} mengunggah berkas identitas / KTM dan menunggu validasi Laboran.",
+            'url' => $this->safeRoute('laboran.validasi.ktm.index', [], '/laboran/validasi-ktm'),
+            'tone' => 'warning',
+            'meta' => ['pemohon_id' => $pemohon->id],
+        ]);
     }
 }

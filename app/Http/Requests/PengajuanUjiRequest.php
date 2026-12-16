@@ -39,6 +39,7 @@ class PengajuanUjiRequest extends FormRequest
                 'url',
                 'max:500',
             ],
+            'surat_pengantar' => ['nullable', 'file', 'mimes:pdf', 'max:2048'],
             'tanggal_uji' => ['required', 'date', 'after_or_equal:today'],
         ];
     }
@@ -61,6 +62,9 @@ class PengajuanUjiRequest extends FormRequest
             'jenis_sampel.required' => 'Pilih bentuk sampel uji (Fisik atau Berkas Digital).',
             'tautan_file_cloud.required_if' => 'Tautan penyimpanan cloud (Google Drive, OneDrive, atau server kampus) wajib diisi untuk sampel digital.',
             'tautan_file_cloud.url' => 'Format tautan cloud harus berupa URL yang valid (diawali http:// atau https://).',
+            'surat_pengantar.file' => 'Lampiran surat pengantar riset harus berupa berkas yang valid.',
+            'surat_pengantar.mimes' => 'Surat pengantar riset wajib berformat PDF (.pdf).',
+            'surat_pengantar.max' => 'Ukuran surat pengantar riset maksimal 2 MB (2048 KB).',
             'tanggal_uji.required' => 'Pilih tanggal rencana pengujian.',
             'tanggal_uji.after_or_equal' => 'Tanggal rencana pengujian tidak boleh tanggal yang telah berlalu.',
         ];

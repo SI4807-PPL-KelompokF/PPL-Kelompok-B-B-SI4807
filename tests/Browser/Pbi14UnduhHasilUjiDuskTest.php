@@ -96,10 +96,11 @@ class Pbi14UnduhHasilUjiDuskTest extends DuskTestCase
             $this->browse(function (Browser $browser) use ($owner, $other, $tiketProses, $tiketSelesai) {
                 $browser->driver->manage()->deleteAllCookies();
 
-                // 1. Pada dashboard pemohon: tiket belum Selesai berstatus disabled, tiket Selesai aktif
-                $browser->loginAs($owner)
+             // 1. Pada dashboard pemohon: tiket belum Selesai berstatus disabled, tiket Selesai aktif
+
+                    $browser->loginAs($owner)
                     ->visit('/home')
-                    ->waitForText('Daftar Pengujian Sampel Terkini', 15)
+                    ->waitForText('Daftar Pengujian Sampel', 15)
                     ->assertPresent("@download-lhu-disabled-{$tiketProses->nomor_tiket}")
                     ->assertDisabled("@download-lhu-disabled-{$tiketProses->nomor_tiket}")
                     ->assertMissing("@download-lhu-{$tiketProses->nomor_tiket}")

@@ -429,4 +429,26 @@ class Pbi25EditBatalTest extends TestCase
         $this->assertEquals(2, $audits[1]->versi);
         $this->assertStringContainsString('Nama Sampel', $audits[1]->keterangan);
     }
+
+    public function test_halaman_home_dan_header_detail_menampilkan_badge_dibatalkan_secara_konsisten(): void
+    {
+        $tiketBatal = $this->createTicket([
+            'nomor_tiket' => 'TLY-20261208-040',
+            'status' => TiketPengujian::STATUS_DIBATALKAN,
+            'barcode_token' => 'TOKEN-SPK25-040',
+        ]);
+
+        $homeResp = $this->actingAs($this->pemilik)->get(route('home'));
+        $homeResp->assertStatus(200);
+        $homeResp->assertSee('badge-status-dibatalkan-' . $tiketBatal->nomor_tiket);
+        $homeResp->assertSee('Dibatalkan');
+        $homeResp->assertDontSee('Menunggu Verifikasi</span>', false);
+
+        $showResp = $this->actingAs($this->pemilik)->get(route('pengajuan.show', $tiketBatal->nomor_tiket));
+        $showResp->assertStatus(200);
+        $showResp->assertSee('header-badge-dibatalkan');
+        $showResp->assertSee('Pengajuan Dibatalkan');
+        $showResp->assertDontSee('Menunggu Penyerahan Fisik');
+        $showResp->assertDontSee('Menunggu Verifikasi Digital');
+    }
 }

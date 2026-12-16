@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTiketPengujian;
 use App\Models\Concerns\FormatsByteSize;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class AuditTrail extends Model
 {
-    use FormatsByteSize, HasFactory;
+    use BelongsToTiketPengujian, FormatsByteSize, HasFactory;
 
     public const AKSI_PENGAJUAN = 'PENGAJUAN_SAMPEL_BARU';
     public const AKSI_EDIT_PENGAJUAN = 'EDIT_PENGAJUAN';
@@ -42,16 +43,6 @@ class AuditTrail extends Model
         'keterangan',
         'ip_address',
     ];
-
-    protected $casts = [
-        'ukuran_bytes' => 'integer',
-        'versi' => 'integer',
-    ];
-
-    public function tiketPengujian()
-    {
-        return $this->belongsTo(TiketPengujian::class, 'tiket_pengujian_id');
-    }
 
     public function user()
     {

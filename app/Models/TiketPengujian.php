@@ -51,6 +51,8 @@ class TiketPengujian extends Model
         'tujuan_pengujian',
         'jenis_sampel',
         'tautan_file_cloud',
+        'surat_pengantar_path',
+        'surat_pengantar_nama',
         'instrumen',
         'laboratorium',
         'status',
@@ -156,6 +158,11 @@ class TiketPengujian extends Model
     public function isSpecimenReturned(): bool
     {
         return $this->specimen_returned_at !== null;
+    }
+
+    public function hasSuratPengantar(): bool
+    {
+        return !empty($this->surat_pengantar_path);
     }
 
     public function canConfirmSpecimenReturn(): bool

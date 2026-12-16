@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTiketPengujian;
 use App\Models\Concerns\FormatsByteSize;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class DokumenHasil extends Model
 {
-    use FormatsByteSize, HasFactory;
+    use BelongsToTiketPengujian, FormatsByteSize, HasFactory;
 
     public const ENKRIPSI_DEFAULT = 'AES-256-CBC';
 
@@ -27,16 +28,6 @@ class DokumenHasil extends Model
         'enkripsi_algoritma',
         'sha256_checksum',
     ];
-
-    protected $casts = [
-        'ukuran_bytes' => 'integer',
-        'versi' => 'integer',
-    ];
-
-    public function tiketPengujian()
-    {
-        return $this->belongsTo(TiketPengujian::class, 'tiket_pengujian_id');
-    }
 
     public function uploader()
     {

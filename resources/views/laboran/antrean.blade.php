@@ -163,6 +163,23 @@
                                 <p class="text-xs text-gray-600 dark:text-gray-300">
                                     Pemohon: <strong class="font-semibold">{{ $scannedTicket->nama_pemohon }}</strong> ({{ $scannedTicket->nim_nip }}) &middot; {{ $scannedTicket->laboratorium }}
                                 </p>
+                                @if ($scannedTicket->hasSuratPengantar())
+                                    <div class="flex flex-wrap items-center gap-2 pt-1 text-xs" dusk="scan-surat-pengantar-{{ $scannedTicket->nomor_tiket }}">
+                                        <span class="font-medium text-gray-700 dark:text-gray-300">
+                                            Surat Pengantar: {{ $scannedTicket->surat_pengantar_nama ?: basename((string) $scannedTicket->surat_pengantar_path) }}
+                                        </span>
+                                        <a href="{{ route('pengajuan.surat-pengantar.preview', $scannedTicket->nomor_tiket) }}"
+                                           target="_blank"
+                                           rel="noopener noreferrer"
+                                           class="font-semibold text-racing-red hover:underline">
+                                            Pratinjau
+                                        </a>
+                                        <a href="{{ route('pengajuan.surat-pengantar.download', $scannedTicket->nomor_tiket) }}"
+                                           class="font-semibold text-gray-700 dark:text-gray-200 hover:underline">
+                                            Unduh
+                                        </a>
+                                    </div>
+                                @endif
                             </div>
 
                             <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -336,6 +353,25 @@
                                             <span>Buka Berkas Cloud</span>
                                             <span aria-hidden="true">&rarr;</span>
                                         </a>
+                                    @endif
+                                    @if ($tiket->hasSuratPengantar())
+                                        <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs" dusk="antrean-surat-pengantar-{{ $tiket->nomor_tiket }}">
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-medium border border-gray-200 dark:border-gray-700">
+                                                Surat: {{ \Illuminate\Support\Str::limit($tiket->surat_pengantar_nama ?: basename((string) $tiket->surat_pengantar_path), 28) }}
+                                            </span>
+                                            <a href="{{ route('pengajuan.surat-pengantar.preview', $tiket->nomor_tiket) }}"
+                                               target="_blank"
+                                               rel="noopener noreferrer"
+                                               class="font-semibold text-racing-red hover:underline">
+                                                Pratinjau
+                                            </a>
+                                            <a href="{{ route('pengajuan.surat-pengantar.download', $tiket->nomor_tiket) }}"
+                                               class="font-semibold text-gray-700 dark:text-gray-300 hover:underline">
+                                                Unduh
+                                            </a>
+                                        </div>
+                                    @else
+                                        <p class="mt-1 text-[11px] text-gray-400 dark:text-gray-500">Tanpa surat pengantar</p>
                                     @endif
                                 </td>
                                 <td class="px-3 py-4 align-top">

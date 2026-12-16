@@ -36,54 +36,81 @@ class ProfileController extends Controller
     }
 
     /**
-     * PBI-01 (PUT): Simpan pembaruan profil pemohon.
+     * PBI-01 & SPK-33 (PUT): Simpan pembaruan profil multi-peran (Pemohon, Laboran, Admin).
      */
     public function update(Request $request)
     {
         $user = Auth::user();
+        $isPemohon = $user->isPemohon();
 
-        $validated = $request->validate([
-            'nama_lengkap'   => ['required', 'string', 'max:150'],
-            'nomor_induk'    => [
+        $rules = [
+            'nama_lengkap' => ['required', 'string', 'max:150'],
+            'nomor_induk'  => [
                 'required', 'string', 'max:50',
                 Rule::unique('users', 'nomor_induk')->ignore($user->id),
             ],
-            'fakultas_id'    => ['required', 'string', 'max:150'],
-            'prodi_id'       => ['required', 'string', 'max:150'],
-            'foto_identitas' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
-        ], [
-            'nama_lengkap.required'    => 'Nama lengkap wajib diisi.',
-            'nama_lengkap.max'         => 'Nama lengkap maksimal 150 karakter.',
-            'nomor_induk.required'     => 'Nomor induk (NIM/NIDN/NIP) wajib diisi.',
-            'nomor_induk.max'          => 'Nomor induk maksimal 50 karakter.',
-            'nomor_induk.unique'       => 'Nomor induk ini sudah digunakan oleh akun lain.',
-            'fakultas_id.required'     => 'Pilih fakultas asal terlebih dahulu.',
-            'prodi_id.required'        => 'Pilih program studi terlebih dahulu.',
-            'foto_identitas.mimes'     => 'Format berkas KTM harus JPG, PNG, atau PDF.',
-            'foto_identitas.max'       => 'Ukuran berkas KTM maksimal 2 MB.',
-        ]);
+            'no_telepon'   => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{8,20}$/'],
+            'fakultas_id'  => [$isPemohon ? 'required' : 'nullable', 'string', 'max:150'],
+            'prodi_id'     => [$isPemohon ? 'required' : 'nullable', 'string', 'max:150'],
+        ];
 
+        if ($isPemohon) {
+            $rules['foto_identitas'] = ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'];
+        }
+
+        $messages = [
+            'nama_lengkap.required' => 'Nama lengkap wajib diisi.',
+            'nama_lengkap.max'      => 'Nama lengkap maksimal 150 karakter.',
+            'nomor_induk.required'  => 'Nomor induk (NIM/NIDN/NIP) wajib diisi.',
+            'nomor_induk.max'       => 'Nomor induk maksimal 50 karakter.',
+            'nomor_induk.unique'    => 'Nomor induk ini sudah digunakan oleh akun lain.',
+            'no_telepon.max'        => 'Nomor telepon maksimal 20 karakter.',
+            'no_telepon.regex'      => 'Format nomor telepon tidak valid (8-20 karakter: angka, +, -, spasi, atau tanda kurung).',
+            'fakultas_id.required'  => 'Pilih fakultas asal terlebih dahulu.',
+            'prodi_id.required'     => 'Pilih program studi terlebih dahulu.',
+            'foto_identitas.mimes'  => 'Format berkas KTM harus JPG, PNG, atau PDF.',
+            'foto_identitas.max'    => 'Ukuran berkas KTM maksimal 2 MB.',
+        ];
+
+        $validated = $request->validate($rules, $messages);
+
+        $fakultasId = $validated['fakultas_id'] ?? null;
+        $prodiId    = $validated['prodi_id'] ?? null;
+        $map        = $this->getFakultasProdiMap();
+
+        if ($isPemohon) {
+            if (!isset($map[$fakultasId]) || !in_array($prodiId, $map[$fakultasId], true)) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['prodi_id' => 'Program studi tidak sesuai dengan fakultas yang dipilih.']);
+            }
+        } else {
+            if (!empty($fakultasId) && !isset($map[$fakultasId])) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['fakultas_id' => 'Fakultas yang dipilih tidak valid.']);
+            }
+
+            if (!empty($prodiId) && (empty($fakultasId) || !isset($map[$fakultasId]) || !in_array($prodiId, $map[$fakultasId], true))) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['prodi_id' => 'Program studi tidak sesuai dengan fakultas yang dipilih.']);
+            }
+        }
+
+        // Bangun payload aman (mencegah perubahan role, email, is_suspended, dan status_validasi_ktm langsung)
         $updatePayload = [
             'name'         => $validated['nama_lengkap'],
             'nama_lengkap' => $validated['nama_lengkap'],
             'nomor_induk'  => $validated['nomor_induk'],
-            'fakultas_id'  => $validated['fakultas_id'],
-            'prodi_id'     => $validated['prodi_id'],
+            'no_telepon'   => $validated['no_telepon'] ?? null,
+            'fakultas_id'  => $fakultasId,
+            'prodi_id'     => $prodiId,
         ];
 
-        // Validasi bahwa prodi_id sesuai dengan fakultas_id yang dipilih
-        $map = $this->getFakultasProdiMap();
-        if (
-            !isset($map[$validated['fakultas_id']]) ||
-            !in_array($validated['prodi_id'], $map[$validated['fakultas_id']])
-        ) {
-            return back()
-                ->withInput()
-                ->withErrors(['prodi_id' => 'Program studi tidak sesuai dengan fakultas yang dipilih.']);
-        }
-
-        // Handle unggah foto identitas
-        if ($request->hasFile('foto_identitas')) {
+        // Handle unggah foto identitas & notifikasi KTM khusus untuk Pemohon
+        $uploadedNewKtm = $isPemohon && $request->hasFile('foto_identitas');
+        if ($uploadedNewKtm) {
             $file = $request->file('foto_identitas');
 
             // Hapus berkas lama jika ada
@@ -100,7 +127,7 @@ class ProfileController extends Controller
 
         $user->update($updatePayload);
 
-        if ($request->hasFile('foto_identitas')) {
+        if ($uploadedNewKtm) {
             app(NotifikasiService::class)->notifyLaboranUnggahKtmBaru($user->fresh());
         }
 

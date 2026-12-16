@@ -40,6 +40,11 @@ Route::get('/lacak-sampel/{nomorTiket}', [LandingController::class, 'track'])
     ->middleware('throttle:60,1')
     ->name('public.track');
 
+Route::get('/verifikasi-lhu/{nomorTiket}', [\App\Http\Controllers\VerifikasiLhuController::class, 'show'])
+    ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+    ->middleware('throttle:60,1')
+    ->name('verifikasi-lhu.show');
+
 Route::get('/api/fakultas/{fakultasId}/prodi', [AdminFakultasProdiController::class, 'getProdiByFakultas'])
     ->name('api.fakultas.prodi');
 
@@ -93,6 +98,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/pengajuan/{nomorTiket}/resi/cetak', [PengajuanUjiController::class, 'printResi'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('pengajuan.resi.print');
+    Route::get('/pengajuan/{nomorTiket}/surat-pengantar/unduh', [PengajuanUjiController::class, 'downloadSuratPengantar'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('pengajuan.surat-pengantar.download');
+    Route::get('/pengajuan/{nomorTiket}/surat-pengantar/pratinjau', [PengajuanUjiController::class, 'previewSuratPengantar'])
+        ->where('nomorTiket', '[A-Za-z0-9\-_]+')
+        ->name('pengajuan.surat-pengantar.preview');
     Route::get('/pengajuan/{nomorTiket}/unduh-lhu', [HomeController::class, 'downloadHasil'])
         ->where('nomorTiket', '[A-Za-z0-9\-_]+')
         ->name('pemohon.pengujian.download');
@@ -169,6 +180,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::get('/laporan', [AdminLaporanController::class, 'index'])->name('laporan.index');
     Route::get('/laporan/export-excel', [AdminLaporanController::class, 'exportExcel'])->name('laporan.export-excel');
     Route::get('/laporan/export-pdf', [AdminLaporanController::class, 'exportPdf'])->name('laporan.export-pdf');
+
+    // SPK-30: alias sesuai tiket, mengarah ke halaman audit trail yang sudah ada
+    Route::redirect('/audit-log', '/admin/audit-trail')->name('audit-log.redirect');
 
     // Manajemen Pengguna Civitas Akademika
     Route::get('/pengguna', [AdminUserController::class, 'index'])->name('users.index');
