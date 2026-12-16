@@ -457,6 +457,37 @@ class Pbi01ProfilDanValidasiKtmTest extends TestCase
         Storage::disk('public')->assertMissing($firstAvatarPath);
         Storage::disk('public')->assertExists($pemohon->avatar);
 
+        // Endpoint /profil/avatar menyajikan gambar dengan HTTP 200 & tombol hapus tampil di /profil
+        $this->actingAs($pemohon)
+            ->get(route('profil.avatar'))
+            ->assertOk();
+
+        $this->actingAs($pemohon)
+            ->get(route('profil.show'))
+            ->assertOk()
+            ->assertSee(route('profil.avatar'), false)
+            ->assertSee('dusk="btn-delete-avatar"', false);
+
+        // Hapus foto profil -> file terhapus, kembali ke avatar inisial, /profil/avatar menjadi 404
+        $secondAvatarPath = $pemohon->avatar;
+        $this->actingAs($pemohon)
+            ->delete(route('profil.avatar.destroy'))
+            ->assertRedirect(route('profil.show'))
+            ->assertSessionHas('status', 'Foto profil berhasil dihapus.');
+
+        $pemohon->refresh();
+        $this->assertNull($pemohon->avatar);
+        Storage::disk('public')->assertMissing($secondAvatarPath);
+
+        $this->actingAs($pemohon)
+            ->get(route('profil.avatar'))
+            ->assertNotFound();
+
+        $this->actingAs($pemohon)
+            ->get(route('profil.show'))
+            ->assertOk()
+            ->assertDontSee('dusk="btn-delete-avatar"', false);
+
         // 2. Laboran dengan nomor_induk kosong -> dapat diisi sekali, lalu terkunci
         $laboran = User::create([
             'name' => 'Raka Pratama',

@@ -203,6 +203,10 @@ class User extends Authenticatable
             return null;
         }
 
+        if (Route::has('profil.avatar')) {
+            return route('profil.avatar', ['v' => md5($this->avatar)]);
+        }
+
         return Storage::disk('public')->url($this->avatar);
     }
 

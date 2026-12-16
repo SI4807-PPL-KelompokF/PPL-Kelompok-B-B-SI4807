@@ -139,10 +139,23 @@
                                 @endif
                             </div>
 
-                            <div class="flex-1 min-w-0 space-y-1.5">
-                                <label for="avatar" class="block text-sm font-semibold text-gray-900 dark:text-gray-100">
-                                    Foto Profil <span class="text-xs font-normal text-gray-500 dark:text-gray-400">(Opsional)</span>
-                                </label>
+                            <div class="flex-1 min-w-0 space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label for="avatar" class="block text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                        {{ $avatarUrl ? 'Ganti Foto Profil' : 'Foto Profil' }} <span class="text-xs font-normal text-gray-500 dark:text-gray-400">(Opsional)</span>
+                                    </label>
+                                    @if ($avatarUrl && Route::has('profil.avatar.destroy'))
+                                        <button
+                                            type="submit"
+                                            form="form-delete-avatar"
+                                            dusk="btn-delete-avatar"
+                                            onclick="return confirm('Hapus foto profil dan kembali ke avatar inisial?')"
+                                            class="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 dark:border-red-800/60 dark:bg-red-950/60 dark:text-red-300 dark:hover:bg-red-900/60"
+                                        >
+                                            Hapus Foto
+                                        </button>
+                                    @endif
+                                </div>
                                 <input
                                     type="file"
                                     id="avatar"
@@ -153,7 +166,7 @@
                                     class="block w-full text-xs text-gray-700 dark:text-gray-200 file:mr-3 file:rounded-md file:border file:border-gray-300 dark:file:border-gray-700 file:bg-white dark:file:bg-gray-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-gray-800 dark:file:text-gray-100 hover:file:bg-gray-100 dark:hover:file:bg-gray-700 cursor-pointer"
                                 >
                                 <p class="text-xs text-gray-600 dark:text-gray-400">
-                                    JPG, JPEG, PNG, atau WEBP &middot; Maks. 2 MB. Jika kosong, sistem menampilkan inisial nama Anda.
+                                    JPG, JPEG, PNG, atau WEBP &middot; Maks. 2 MB. Pilih file baru untuk mengganti foto kapan saja, atau hapus untuk kembali ke inisial nama.
                                 </p>
                                 @error('avatar')
                                     <p class="tu-error">{{ $message }}</p>
@@ -306,6 +319,13 @@
                         </button>
                     </div>
                 </form>
+
+                @if ($avatarUrl && Route::has('profil.avatar.destroy'))
+                    <form id="form-delete-avatar" action="{{ route('profil.avatar.destroy') }}" method="POST" class="hidden">
+                        @csrf
+                        @method('DELETE')
+                    </form>
+                @endif
             </section>
 
             <!-- Kolom Kanan: Kontekstual Berdasarkan Peran -->

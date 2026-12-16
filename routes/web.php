@@ -60,6 +60,8 @@ Route::middleware('auth')->group(function () {
     Route::put('/profil', [ProfileController::class, 'update'])->name('profil.update');
     Route::get('/profil/prodi', [ProfileController::class, 'prodiByFakultas'])->name('profil.prodi');
     Route::get('/profil/identitas/preview', [ProfileController::class, 'previewIdentitas'])->name('profil.identitas.preview');
+    Route::get('/profil/avatar', [ProfileController::class, 'previewAvatar'])->name('profil.avatar');
+    Route::delete('/profil/avatar', [ProfileController::class, 'destroyAvatar'])->name('profil.avatar.destroy');
 
     // Pengaturan Keamanan Akun: Ubah Kata Sandi (Admin, Laboran, Pemohon)
     Route::get('/pengaturan/kata-sandi', [PasswordChangeController::class, 'edit'])->name('password.change.edit');

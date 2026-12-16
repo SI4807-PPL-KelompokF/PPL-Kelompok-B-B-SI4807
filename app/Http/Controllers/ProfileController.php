@@ -188,4 +188,36 @@ class ProfileController extends Controller
 
         return Storage::disk('public')->response($user->foto_identitas);
     }
+
+    /**
+     * SPK-33: Menyajikan foto profil (avatar) milik pengguna login dari disk public.
+     */
+    public function previewAvatar()
+    {
+        $user = Auth::user();
+
+        if (empty($user->avatar) || !Storage::disk('public')->exists($user->avatar)) {
+            abort(404, 'Foto profil tidak ditemukan.');
+        }
+
+        return Storage::disk('public')->response($user->avatar);
+    }
+
+    /**
+     * SPK-33: Menghapus foto profil milik pengguna login agar kembali ke avatar inisial.
+     */
+    public function destroyAvatar()
+    {
+        $user = Auth::user();
+
+        if (!empty($user->avatar) && Storage::disk('public')->exists($user->avatar)) {
+            Storage::disk('public')->delete($user->avatar);
+        }
+
+        $user->update(['avatar' => null]);
+
+        return redirect()
+            ->route('profil.show')
+            ->with('status', 'Foto profil berhasil dihapus.');
+    }
 }
