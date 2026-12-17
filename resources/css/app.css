@@ -1706,6 +1706,7 @@
     background: #0e1118;
     border-color: #2a3142;
     color: #f9fafb;
+    color-scheme: dark;
   }
   html.dark .tu-check {
     background: #0e1118;
