@@ -67,56 +67,351 @@ class LaporanPdfService
 
         $y = $this->drawTableHeader($pdf, $margin, $y, $contentWidth, $columns, $red, $white);
 
+                $startContinuationPage = function () use (
+            $pdf,
+            $pageWidth,
+            $pageHeight,
+            $margin,
+            $contentWidth,
+            $columns,
+            $red,
+            $flame,
+            $ink,
+            $muted,
+            $periodeLabel,
+            $statusLabel,
+            $white
+        ): float {
+            $pdf->newPage();
+
+            $pdf->drawRect(
+                0,
+                $pageHeight - 4.0,
+                650.0,
+                4.0,
+                $red,
+                true
+            );
+
+            $pdf->drawRect(
+                650.0,
+                $pageHeight - 4.0,
+                $pageWidth - 650.0,
+                4.0,
+                $flame,
+                true
+            );
+
+            $pdf->addText(
+                $margin,
+                $pageHeight - 26.0,
+                'Telyuji - Laporan Riwayat Pengujian Laboratorium (Lanjutan)',
+                'Helvetica-Bold',
+                10,
+                $ink
+            );
+
+            $pdf->addTextRight(
+                $margin + $contentWidth,
+                $pageHeight - 26.0,
+                "Periode: {$periodeLabel}  |  Status: {$statusLabel}",
+                'Helvetica',
+                7.5,
+                $muted
+            );
+
+            return $this->drawTableHeader(
+                $pdf,
+                $margin,
+                $pageHeight - 40.0,
+                $contentWidth,
+                $columns,
+                $red,
+                $white
+            );
+        };
+
         if ($tikets->isEmpty()) {
             $rowHeight = 28.0;
-            $pdf->drawRect($margin, $y - $rowHeight, $contentWidth, $rowHeight, $zebra, true);
-            $pdf->drawRect($margin, $y - $rowHeight, $contentWidth, $rowHeight, $line, false, 0.5);
-            $pdf->addTextCentered($margin, $contentWidth, $y - 17.5, 'Tidak ada data riwayat pengujian yang sesuai dengan filter yang dipilih.', 'Helvetica', 8.5, $muted);
+
+            $pdf->drawRect(
+                $margin,
+                $y - $rowHeight,
+                $contentWidth,
+                $rowHeight,
+                $zebra,
+                true
+            );
+
+            $pdf->drawRect(
+                $margin,
+                $y - $rowHeight,
+                $contentWidth,
+                $rowHeight,
+                $line,
+                false,
+                0.5
+            );
+
+            $pdf->addTextCentered(
+                $margin,
+                $contentWidth,
+                $y - 17.5,
+                'Tidak ada data riwayat pengujian yang sesuai dengan filter yang dipilih.',
+                'Helvetica',
+                8.5,
+                $muted
+            );
         } else {
-            $rowHeight = 22.0;
+            $fontSize = 7.2;
+            $lineHeight = 8.5;
+            $verticalPadding = 8.0;
+
+            $maxContinuationHeight =
+                ($pageHeight - 40.0 - 22.0) - $bottomLimit;
+
             foreach ($tikets as $idx => $tiket) {
-                if ($y - $rowHeight < $bottomLimit) {
-                    $pdf->newPage();
-                    $pdf->drawRect(0, $pageHeight - 4.0, 650.0, 4.0, $red, true);
-                    $pdf->drawRect(650.0, $pageHeight - 4.0, $pageWidth - 650.0, 4.0, $flame, true);
-                    $pdf->addText($margin, $pageHeight - 26.0, 'Telyuji - Laporan Riwayat Pengujian Laboratorium (Lanjutan)', 'Helvetica-Bold', 10, $ink);
-                    $pdf->addTextRight($margin + $contentWidth, $pageHeight - 26.0, "Periode: {$periodeLabel}  |  Status: {$statusLabel}", 'Helvetica', 7.5, $muted);
-                    $y = $this->drawTableHeader($pdf, $margin, $pageHeight - 40.0, $contentWidth, $columns, $red, $white);
-                }
-
-                $bg = ($idx % 2 === 1) ? $zebra : $white;
-                $pdf->drawRect($margin, $y - $rowHeight, $contentWidth, $rowHeight, $bg, true);
-                $pdf->drawRect($margin, $y - $rowHeight, $contentWidth, $rowHeight, $line, false, 0.4);
-
                 $submittedAt = $tiket->submitted_at ?? $tiket->created_at;
-                $submittedStr = $submittedAt ? $submittedAt->format('d/m/y H:i') : '-';
+
+                $submittedStr = $submittedAt
+                    ? $submittedAt->format('d/m/y H:i')
+                    : '-';
+
                 $namaPemohon = $tiket->nama_pemohon ?: '-';
                 $nimNip = $tiket->nim_nip ?: '-';
                 $fakultas = $tiket->fakultas ?: '-';
-                $instrumen = $tiket->instrumen ?: ($tiket->mesinLab ? $tiket->mesinLab->nama_mesin : '-');
+
+                $instrumen = $tiket->instrumen
+                    ?: ($tiket->mesinLab
+                        ? $tiket->mesinLab->nama_mesin
+                        : '-');
 
                 $values = [
                     (string) ($idx + 1),
                     (string) ($tiket->nomor_tiket ?? '-'),
-                    (string) ($namaPemohon ?: '-'),
-                    (string) ($nimNip ?: '-'),
-                    (string) ($fakultas ?: '-'),
+                    (string) $namaPemohon,
+                    (string) $nimNip,
+                    (string) $fakultas,
                     (string) ($tiket->nama_sampel ?: '-'),
-                    (string) ($instrumen ?: '-'),
+                    (string) $instrumen,
                     (string) ($tiket->status ?: '-'),
                     $submittedStr,
                 ];
 
-                $cellX = $margin;
+                // Bungkus teks sesuai lebar masing-masing kolom.
+                $cellLines = [];
+                $maxLines = 1;
+
                 foreach ($columns as $colIdx => $col) {
-                    $text = $this->truncate($values[$colIdx], $col['maxChars']);
-                    $font = $colIdx === 1 ? 'Courier-Bold' : 'Helvetica';
-                    $color = $colIdx === 1 ? $red : $body;
-                    $pdf->addText($cellX + 4.0, $y - 14.0, $text, $font, 7.2, $color);
-                    $cellX += $col['width'];
+                    $font = $colIdx === 1
+                        ? 'Courier-Bold'
+                        : 'Helvetica';
+
+                    $cellLines[$colIdx] = $pdf->wrapText(
+                        $values[$colIdx],
+                        $font,
+                        $fontSize,
+                        $col['width'] - 8.0
+                    );
+
+                    $maxLines = max(
+                        $maxLines,
+                        count($cellLines[$colIdx])
+                    );
                 }
 
-                $y -= $rowHeight;
+                // Tinggi baris menyesuaikan isi terpanjang.
+                $rowHeight = max(
+                    22.0,
+                    ($maxLines * $lineHeight) + $verticalPadding
+                );
+
+                // Jika baris masih muat di satu halaman,
+                // tetapi tidak muat di sisa halaman sekarang,
+                // pindahkan seluruh baris ke halaman berikutnya.
+                if (
+                    $rowHeight > ($y - $bottomLimit)
+                    && $rowHeight <= $maxContinuationHeight
+                ) {
+                    $y = $startContinuationPage();
+                }
+
+                // Jika satu baris sangat panjang,
+                // mulai dari halaman baru dan lanjutkan secara bertahap.
+                if (
+                    $rowHeight > $maxContinuationHeight
+                    && $y < ($pageHeight - 40.0 - 22.0)
+                ) {
+                    $y = $startContinuationPage();
+                }
+
+                $bg = ($idx % 2 === 1) ? $zebra : $white;
+
+                // Baris yang masih muat dalam satu halaman.
+                if ($rowHeight <= ($y - $bottomLimit)) {
+                    $pdf->drawRect(
+                        $margin,
+                        $y - $rowHeight,
+                        $contentWidth,
+                        $rowHeight,
+                        $bg,
+                        true
+                    );
+
+                    $pdf->drawRect(
+                        $margin,
+                        $y - $rowHeight,
+                        $contentWidth,
+                        $rowHeight,
+                        $line,
+                        false,
+                        0.4
+                    );
+
+                    $textBlockHeight =
+                        (($maxLines - 1) * $lineHeight) + $fontSize;
+
+                    $topPadding = max(
+                        0.0,
+                        ($rowHeight - $textBlockHeight) / 2
+                    );
+
+                    $firstBaseline = $y - $topPadding - $fontSize;
+
+                    $cellX = $margin;
+
+                    foreach ($columns as $colIdx => $col) {
+                        $font = $colIdx === 1
+                            ? 'Courier-Bold'
+                            : 'Helvetica';
+
+                        $color = $colIdx === 1
+                            ? $red
+                            : $body;
+
+                        foreach ($cellLines[$colIdx] as $lineIdx => $text) {
+                            $pdf->addText(
+                                $cellX + 4.0,
+                                $firstBaseline - ($lineIdx * $lineHeight),
+                                $text,
+                                $font,
+                                $fontSize,
+                                $color
+                            );
+                        }
+
+                        $cellX += $col['width'];
+                    }
+
+                    $y -= $rowHeight;
+
+                    continue;
+                }
+
+                // Baris yang terlalu panjang dibagi ke beberapa halaman.
+                // Tidak ada teks yang dibuang.
+                $lineOffset = 0;
+
+                while ($lineOffset < $maxLines) {
+                    $availableHeight = $y - $bottomLimit;
+
+                    $linesFit = (int) floor(
+                        ($availableHeight - $verticalPadding) / $lineHeight
+                    );
+
+                    if ($linesFit < 1) {
+                        $y = $startContinuationPage();
+
+                        $availableHeight = $y - $bottomLimit;
+
+                        $linesFit = (int) floor(
+                            ($availableHeight - $verticalPadding) / $lineHeight
+                        );
+                    }
+
+                    $take = min(
+                        $maxLines - $lineOffset,
+                        $linesFit
+                    );
+
+                    $segmentHeight =
+                        ($take * $lineHeight) + $verticalPadding;
+
+                    $pdf->drawRect(
+                        $margin,
+                        $y - $segmentHeight,
+                        $contentWidth,
+                        $segmentHeight,
+                        $bg,
+                        true
+                    );
+
+                    $pdf->drawRect(
+                        $margin,
+                        $y - $segmentHeight,
+                        $contentWidth,
+                        $segmentHeight,
+                        $line,
+                        false,
+                        0.4
+                    );
+
+                    $textBlockHeight =
+                        (($take - 1) * $lineHeight) + $fontSize;
+
+                    $topPadding = max(
+                        0.0,
+                        ($segmentHeight - $textBlockHeight) / 2
+                    );
+
+                    $cellX = $margin;
+
+                    foreach ($columns as $colIdx => $col) {
+                        $font = $colIdx === 1
+                            ? 'Courier-Bold'
+                            : 'Helvetica';
+
+                        $color = $colIdx === 1
+                            ? $red
+                            : $body;
+
+                        $endLine = min(
+                            count($cellLines[$colIdx]),
+                            $lineOffset + $take
+                        );
+
+                        for (
+                            $lineIdx = $lineOffset;
+                            $lineIdx < $endLine;
+                            $lineIdx++
+                        ) {
+                            $lineInSegment = $lineIdx - $lineOffset;
+
+                            $baseline = $y
+                                - $topPadding
+                                - $fontSize
+                                - ($lineInSegment * $lineHeight);
+
+                            $pdf->addText(
+                                $cellX + 4.0,
+                                $baseline,
+                                $cellLines[$colIdx][$lineIdx],
+                                $font,
+                                $fontSize,
+                                $color
+                            );
+                        }
+
+                        $cellX += $col['width'];
+                    }
+
+                    $y -= $segmentHeight;
+                    $lineOffset += $take;
+
+                    if ($lineOffset < $maxLines) {
+                        $y = $startContinuationPage();
+                    }
+                }
             }
         }
 
@@ -364,8 +659,21 @@ class MultiPagePdfBuilder
         float $size = 9.0,
         array $rgb = [0, 0, 0]
     ): void {
-        $approxWidth = $this->estimateTextWidth($text, $font, $size);
-        $this->addText($rightX - $approxWidth, $y, $text, $font, $size, $rgb);
+        // Berikan ruang ekstra agar teks tidak melewati batas kanan halaman.
+        $approxWidth = $this->estimateTextWidth(
+            $text,
+            $font,
+            $size
+        ) * 1.12;
+
+        $this->addText(
+            $rightX - $approxWidth,
+            $y,
+            $text,
+            $font,
+            $size,
+            $rgb
+        );
     }
 
     public function addTextCentered(
@@ -485,6 +793,84 @@ class MultiPagePdfBuilder
             'Courier-Bold' => 'F4',
             default => 'F1',
         };
+    }
+
+        public function wrapText(
+        string $text,
+        string $font,
+        float $size,
+        float $maxWidth
+    ): array {
+        $safeText = $this->sanitizeAscii($text);
+
+        $normalized = trim(
+            preg_replace('/\s+/', ' ', $safeText) ?? $safeText
+        );
+
+        if ($normalized === '') {
+            return [''];
+        }
+
+        $words = explode(' ', $normalized);
+        $lines = [];
+        $currentLine = '';
+
+        $fits = function (string $value) use ($font, $size, $maxWidth): bool {
+            return $this->estimateTextWidth($value, $font, $size)
+                <= ($maxWidth * 0.90);
+        };
+
+        foreach ($words as $word) {
+            $candidate = $currentLine === ''
+                ? $word
+                : $currentLine . ' ' . $word;
+
+            if ($fits($candidate)) {
+                $currentLine = $candidate;
+                continue;
+            }
+
+            if ($currentLine !== '') {
+                $lines[] = $currentLine;
+                $currentLine = '';
+            }
+
+            if ($fits($word)) {
+                $currentLine = $word;
+                continue;
+            }
+
+            // Pecah kata yang sangat panjang tanpa menghilangkan karakter.
+            $chunks = [];
+            $chunk = '';
+
+            foreach (str_split($word) as $character) {
+                $candidateChunk = $chunk . $character;
+
+                if ($chunk !== '' && !$fits($candidateChunk)) {
+                    $chunks[] = $chunk;
+                    $chunk = $character;
+                } else {
+                    $chunk = $candidateChunk;
+                }
+            }
+
+            if ($chunk !== '') {
+                $chunks[] = $chunk;
+            }
+
+            $currentLine = (string) array_pop($chunks);
+
+            foreach ($chunks as $completedChunk) {
+                $lines[] = $completedChunk;
+            }
+        }
+
+        if ($currentLine !== '') {
+            $lines[] = $currentLine;
+        }
+
+        return $lines ?: [''];
     }
 
     private function estimateTextWidth(string $text, string $font, float $size): float
