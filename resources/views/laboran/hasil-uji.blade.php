@@ -90,44 +90,48 @@
                             <th scope="col" class="px-5 sm:px-7 py-3 text-right font-medium"><span class="sr-only">Aksi</span></th>
                         </tr>
                     </thead>
-                    <tbody id="rows">
-                        @foreach ($ticketsPayload as $t)
-                            <tr class="lu-row no-anim" dusk="ticket-row-{{ $t['id'] }}">
-                                <td class="px-5 sm:px-7 py-3 align-top text-right">
-                                    <div class="inline-flex flex-wrap items-center justify-end gap-2">
-                                        <a href="{{ route('pengajuan.show', $t['id']) }}#diskusi-heading"
-                                        dusk="btn-diskusi-hasil-uji-{{ $t['id'] }}"
-                                        class="tu-btn tu-btn--ghost tu-btn--sm">
-                                            <span>Diskusi Tiket</span>
-                                        </a>
+                        <tbody id="rows">
+                            @foreach ($ticketsPayload as $t)
+                                <tr class="lu-row no-anim" dusk="ticket-row-{{ $t['id'] }}">
+                                    <td class="px-5 sm:px-7 py-3 align-top font-mono text-xs">
+                                        {{ $t['id'] }}
+                                    </td>
+                                    <td class="px-3 py-3 align-top">
+                                        {{ $t['name'] }}
+                                    </td>
+                                    <td class="hidden md:table-cell px-3 py-3 align-top">
+                                        {{ $t['machine'] }}
+                                    </td>
+                                    <td class="px-3 py-3 align-top">
+                                        @if ($t['status'] === 'done')
+                                            <span class="tu-chip tu-chip--mint">Selesai</span>
+                                        @else
+                                            <span class="tu-chip lu-chip--flame">Sedang Diuji</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-5 sm:px-7 py-3 align-top text-right">
+                                        <div class="inline-flex flex-wrap items-center justify-end gap-2">
+                                            <a href="{{ route('pengajuan.show', $t['id']) }}#diskusi-heading"
+                                            dusk="btn-diskusi-hasil-uji-{{ $t['id'] }}"
+                                            class="tu-btn tu-btn--ghost tu-btn--sm">
+                                                <span>Diskusi Tiket</span>
+                                            </a>
 
-                                        <button type="button"
-                                                dusk="action-upload-{{ $t['id'] }}"
-                                                class="tu-btn tu-btn--sm{{ $t['status'] === 'done' ? ' tu-btn--ghost' : '' }}"
-                                                data-open="{{ $t['id'] }}">
-                                            @if ($t['status'] === 'done')
-                                                <svg class="h-4 w-4" fill="none" stroke="currentColor"
-                                                    viewBox="0 0 24 24" aria-hidden="true">
-                                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                                        stroke-width="2"
-                                                        d="M4 4v6h6M20 20v-6h-6M5.6 15A8 8 0 0018.9 14M18.4 9A8 8 0 005.1 10"/>
-                                                </svg>
-                                                <span>Revisi</span>
-                                            @else
-                                                <svg class="h-4 w-4" fill="none" stroke="currentColor"
-                                                    viewBox="0 0 24 24" aria-hidden="true">
-                                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                                        stroke-width="2"
-                                                        d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/>
-                                                </svg>
-                                                <span>Unggah hasil</span>
-                                            @endif
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
+                                            <button type="button"
+                                                    dusk="action-upload-{{ $t['id'] }}"
+                                                    class="tu-btn tu-btn--sm{{ $t['status'] === 'done' ? ' tu-btn--ghost' : '' }}"
+                                                    data-open="{{ $t['id'] }}">
+                                                @if ($t['status'] === 'done')
+                                                    <span>Revisi</span>
+                                                @else
+                                                    <span>Unggah hasil</span>
+                                                @endif
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
                 </table>
                 <p id="empty" class="hidden px-7 py-14 text-center text-sm text-gray-500">Tidak ada tiket yang cocok dengan pencarian.</p>
             </div>
@@ -377,13 +381,47 @@
         var list = tickets.filter(matches);
         $('#rows').innerHTML = list.map(function (t, i) {
             var done = t.status === 'done';
-            return '<tr class="lu-row' + (animate ? '' : ' no-anim') + (t.id === flashId ? ' is-flash' : '') + '" dusk="ticket-row-' + esc(t.id) + '" style="--i:' + i + '">' +
-                '<td class="px-5 sm:px-7 py-3 align-top text-right"><div class="inline-flex flex-wrap items-center justify-end gap-2">' +
-                '<a href="' + esc(discussionUrl(t.id)) + '" dusk="btn-diskusi-hasil-uji-' + esc(t.id) + '" class="tu-btn tu-btn--ghost tu-btn--sm">Diskusi Tiket</a>' +
-                '<button type="button" dusk="action-upload-' + esc(t.id) + '" class="tu-btn tu-btn--sm' + (done ? ' tu-btn--ghost' : '') + '" data-open="' + esc(t.id) + '">' + (done ? iconRev + '<span>Revisi</span>' : iconUp + '<span>Unggah hasil</span>') + '</button>' +
-                '</div></td>' +
+
+            return '<tr class="lu-row' +
+                (animate ? '' : ' no-anim') +
+                (t.id === flashId ? ' is-flash' : '') +
+                '" dusk="ticket-row-' + esc(t.id) +
+                '" style="--i:' + i + '">' +
+
+                '<td class="px-5 sm:px-7 py-3 align-top font-mono text-xs">' +
+                    esc(t.id) +
+                '</td>' +
+
+                '<td class="px-3 py-3 align-top">' +
+                    esc(t.name) +
+                '</td>' +
+
+                '<td class="hidden md:table-cell px-3 py-3 align-top">' +
+                    esc(t.machine) +
+                '</td>' +
+
+                '<td class="px-3 py-3 align-top">' +
+                    (done ? chipDone : chipTesting) +
+                '</td>' +
+
+                '<td class="px-5 sm:px-7 py-3 align-top text-right">' +
+                    '<div class="inline-flex flex-wrap items-center justify-end gap-2">' +
+                        '<a href="' + esc(discussionUrl(t.id)) +
+                        '" dusk="btn-diskusi-hasil-uji-' + esc(t.id) +
+                        '" class="tu-btn tu-btn--ghost tu-btn--sm">Diskusi Tiket</a>' +
+
+                        '<button type="button" dusk="action-upload-' +
+                        esc(t.id) + '" class="tu-btn tu-btn--sm' +
+                        (done ? ' tu-btn--ghost' : '') +
+                        '" data-open="' + esc(t.id) + '">' +
+                        (done ? iconRev + '<span>Revisi</span>' :
+                        iconUp + '<span>Unggah hasil</span>') +
+                        '</button>' +
+                    '</div>' +
+                '</td>' +
                 '</tr>';
         }).join('');
+
         $('#empty').classList.toggle('hidden', list.length > 0);
     }
     function renderCounts() {
