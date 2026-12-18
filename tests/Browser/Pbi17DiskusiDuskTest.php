@@ -153,20 +153,20 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
 
         $this->browse(function (Browser $browser) use ($pemohon, $laboran, $tiket) {
             // Laboran membuka antrean dan mengklik link diskusi tiket
-            $browser->loginAs($laboran)
-                ->visit(route('laboran.antrean.index'))
-                ->waitForText($tiket->nomor_tiket)
-                ->assertPresent('[dusk="btn-diskusi-' . $tiket->nomor_tiket . '"]')
-                ->click('[dusk="btn-diskusi-' . $tiket->nomor_tiket . '"]')
-                ->waitForText('Diskusi & Catatan Tiket')
-                ->assertSee('Kapan hasil pengujian selesai?')
-                ->assertSee($pemohon->displayName())
+    $browser->loginAs($laboran)
+        ->visit(route('laboran.antrean.index'))
+        ->waitForText($tiket->nomor_tiket)
+        ->assertPresent('[dusk="btn-diskusi-' . $tiket->nomor_tiket . '"]')
+        ->click('[dusk="btn-diskusi-' . $tiket->nomor_tiket . '"]')
+        ->waitForText('Diskusi & Catatan Tiket')
+        ->assertSee('Kapan hasil pengujian selesai?')
+        ->assertSee($pemohon->displayName());
 
-                // Laboran membalas
-                ->scrollIntoView('@btn-kirim-diskusi')
-                ->type('@input-diskusi-pesan', 'Estimasi 2 hari kerja, terima kasih.')
-                ->press('@btn-kirim-diskusi')
-                ->waitUntil("return document.querySelector('[dusk=\"alert-diskusi-sukses\"]') !== null;", 10);
+    // Laboran membalas
+    $browser->scrollIntoView('@btn-kirim-diskusi')
+        ->type('@input-diskusi-pesan', 'Estimasi 2 hari kerja, terima kasih.')
+        ->press('@btn-kirim-diskusi')
+        ->waitUntil("return document.querySelector('[dusk=\"alert-diskusi-sukses\"]') !== null;", 10);
 
             // Pemohon melihat balasan dan notifikasi Bell Icon
             $browser->loginAs($pemohon)
@@ -184,6 +184,113 @@ class Pbi17DiskusiDuskTest extends DuskTestCase
             $browser->waitFor('@notif-dropdown')
                 ->assertSee('Pesan Diskusi Baru pada ' . $tiket->nomor_tiket);
         });
+    }
+
+        /**
+     * Skenario F: Laboran memulai diskusi dari halaman Hasil Uji
+     * tanpa menunggu pesan pertama dari Pemohon.
+     */
+    public function testLaboranCanStartDiscussionFromHasilUjiWithoutPemohonMessage()
+    {
+        $pemohon = self::getOrCreateUser(
+            'pemohon.pbi17.dusk@student.telkomuniversity.ac.id',
+            'Pemohon PBI17 Dusk',
+            User::ROLE_PEMOHON
+        );
+
+        $laboran = self::getOrCreateUser(
+            'laboran.pbi17.dusk@student.telkomuniversity.ac.id',
+            'Laboran PBI17 Dusk',
+            User::ROLE_LABORAN
+        );
+
+        $tiket = self::getOrCreateTiket($pemohon);
+
+        // Hasil Uji hanya menampilkan tiket Sedang Diuji atau Selesai.
+        $tiket->update([
+            'status' => TiketPengujian::STATUS_SEDANG_DIUJI,
+        ]);
+
+        // Pastikan belum ada pesan sebelumnya.
+        DiskusiTiket::where('tiket_pengujian_id', $tiket->id)->delete();
+
+        // Bersihkan notifikasi Pemohon untuk pengujian ini.
+        DB::table('notifications')
+            ->where('notifiable_id', $pemohon->id)
+            ->delete();
+
+        $pesanLaboran = 'Informasi awal dari Laboran mengenai jadwal pengujian.';
+        $diskusiSelector = '[dusk="btn-diskusi-hasil-uji-' . $tiket->nomor_tiket . '"]';
+
+        $this->browse(function (Browser $browser) use (
+            $pemohon,
+            $laboran,
+            $tiket,
+            $pesanLaboran,
+            $diskusiSelector
+        ) {
+
+// Setelah itu, buka halaman Hasil Uji.
+// Cek apakah Laboran bisa membuka detail tiket secara langsung.
+    // Laboran membuka halaman Hasil Uji.
+$browser->loginAs($laboran)
+    ->visit('/laboran/pengujian')
+    ->pause(1000);
+
+// Klik tombol Diskusi Tiket.
+$browser->waitFor($diskusiSelector, 10)
+    ->click($diskusiSelector)
+    ->waitForText('Diskusi & Catatan Tiket')
+    ->scrollIntoView('@section-diskusi-tiket')
+    ->assertPresent('@diskusi-empty-state')
+    ->assertSee('Belum ada pesan');
+
+            // Laboran mengirim pesan pertama.
+           $browser->scrollIntoView('@input-diskusi-pesan')
+                ->type('@input-diskusi-pesan', $pesanLaboran)
+                ->scrollIntoView('@btn-kirim-diskusi')
+                ->pause(700)
+                ->press('@btn-kirim-diskusi')
+                ->waitUntil(
+                    "return document.querySelector('[dusk=\"alert-diskusi-sukses\"]') !== null;",
+                    10
+                )
+                ->assertPresent('@alert-diskusi-sukses')
+                ->assertScript(
+                    "document.body.textContent.includes(" . json_encode($pesanLaboran) . ")"
+                );
+
+            // Pemohon menerima pesan dan notifikasi.
+            $browser->loginAs($pemohon)
+                ->visit(route('pengajuan.show', $tiket->nomor_tiket))
+                ->scrollIntoView('@section-diskusi-tiket')
+                ->waitForText($pesanLaboran)
+                ->assertSee($laboran->displayName())
+                ->assertSee($pesanLaboran)
+                ->assertPresent('@notif-unread-badge');
+
+            $browser->driver->executeScript('window.scrollTo(0, 0);');
+            $browser->pause(500);
+            $browser->click('@notif-bell-btn')
+                ->waitFor('@notif-dropdown')
+                ->assertSee('Pesan Diskusi Baru pada ' . $tiket->nomor_tiket);
+        });
+
+        // Pastikan pesan benar-benar tersimpan atas nama Laboran.
+        $this->assertDatabaseHas('diskusi_tiket', [
+            'tiket_pengujian_id' => $tiket->id,
+            'user_id' => $laboran->id,
+            'pesan' => $pesanLaboran,
+        ]);
+
+        // Pastikan Pemohon menerima tepat satu notifikasi.
+        $this->assertEquals(
+            1,
+            DB::table('notifications')
+                ->where('notifiable_id', $pemohon->id)
+                ->where('data', 'like', '%diskusi_baru%')
+                ->count()
+        );
     }
 
     /**

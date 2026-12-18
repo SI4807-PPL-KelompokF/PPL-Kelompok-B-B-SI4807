@@ -7,10 +7,10 @@
         <!-- Header -->
         <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
             <div class="tu-reveal max-w-2xl">
-                <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-gray-950 leading-[1.05]">
+                <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-gray-950 dark:text-white leading-[1.05]">
                     Antrean Pengujian
                 </h1>
-                <p class="mt-4 text-sm sm:text-base leading-relaxed text-gray-600">
+                <p class="mt-4 text-sm sm:text-base leading-relaxed text-gray-600 dark:text-gray-300">
                     Validasi penerimaan sampel fisik maupun berkas digital pemohon, lalu mulai proses pengujian mesin agar tiket siap diunggah LHU-nya.
                 </p>
             </div>
@@ -38,32 +38,32 @@
 
         <!-- Metric Strip -->
         <section aria-label="Ringkasan antrean pengujian">
-            <div class="grid grid-cols-2 lg:grid-cols-4 border-y border-gray-200 bg-white/70">
-                <div class="tu-metric tu-reveal px-4 sm:px-7 py-7 border-r border-b lg:border-b-0 border-gray-200 [--c:#111827]">
+            <div class="grid grid-cols-2 lg:grid-cols-4 border-y border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70">
+                <div class="tu-metric tu-reveal px-4 sm:px-7 py-7 border-r border-b lg:border-b-0 border-gray-200 dark:border-gray-800 [--c:#111827] dark:[--c:#f9fafb]">
                     <span class="tu-tick"></span>
-                    <p class="mt-5 text-xs sm:text-sm font-semibold text-gray-600">Antrean Aktif</p>
-                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 tabular-nums">{{ $metrics['total'] }}</p>
-                    <p class="mt-2 text-xs text-gray-500">
-                        Tugas Saya (PIC): <strong class="font-semibold text-gray-900 tabular-nums" dusk="metric-tugas-saya">{{ $metrics['tugas_saya'] ?? 0 }}</strong>
+                    <p class="mt-5 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-300">Antrean Aktif</p>
+                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 dark:text-white tabular-nums">{{ $metrics['total'] }}</p>
+                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                        Tugas Saya (PIC): <strong class="font-semibold text-gray-900 dark:text-white tabular-nums" dusk="metric-tugas-saya">{{ $metrics['tugas_saya'] ?? 0 }}</strong>
                     </p>
                 </div>
-                <div class="tu-metric tu-reveal px-4 sm:px-7 py-7 border-b lg:border-b-0 lg:border-r border-gray-200 [--c:#ED1E28] [--d:80ms]">
+                <div class="tu-metric tu-reveal px-4 sm:px-7 py-7 border-b lg:border-b-0 lg:border-r border-gray-200 dark:border-gray-800 [--c:#ED1E28] [--d:80ms]">
                     <span class="tu-tick"></span>
-                    <p class="mt-5 text-xs sm:text-sm font-semibold text-racing-red">Menunggu Verifikasi</p>
-                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 tabular-nums">{{ $metrics['menunggu'] }}</p>
-                    <p class="mt-2 text-xs text-gray-500">Belum diterima laboran</p>
+                    <p class="mt-5 text-xs sm:text-sm font-semibold text-racing-red dark:text-red-400">Menunggu Verifikasi</p>
+                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 dark:text-white tabular-nums">{{ $metrics['menunggu'] }}</p>
+                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Belum diterima laboran</p>
                 </div>
-                <div class="tu-metric tu-reveal px-4 sm:px-7 py-7 border-r border-gray-200 [--c:#F7D488] [--d:160ms]">
+                <div class="tu-metric tu-reveal px-4 sm:px-7 py-7 border-r border-gray-200 dark:border-gray-800 [--c:#F7D488] [--d:160ms]">
                     <span class="tu-tick"></span>
-                    <p class="mt-5 text-xs sm:text-sm font-semibold text-amber-800">Dalam Antrean</p>
-                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 tabular-nums">{{ $metrics['antrean'] }}</p>
-                    <p class="mt-2 text-xs text-amber-700">Siap diproses ke mesin</p>
+                    <p class="mt-5 text-xs sm:text-sm font-semibold text-amber-800 dark:text-amber-300">Dalam Antrean</p>
+                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 dark:text-white tabular-nums">{{ $metrics['antrean'] }}</p>
+                    <p class="mt-2 text-xs text-amber-700 dark:text-amber-300">Siap diproses ke mesin</p>
                 </div>
                 <div class="tu-metric tu-reveal px-4 sm:px-7 py-7 [--c:#F26A2D] [--d:240ms]">
                     <span class="tu-tick"></span>
-                    <p class="mt-5 text-xs sm:text-sm font-semibold text-tiger-flame">Proses Pengujian</p>
-                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 tabular-nums">{{ $metrics['sedang_diuji'] }}</p>
-                    <p class="mt-2 text-xs text-gray-500">Aktif di Panel Hasil Uji</p>
+                    <p class="mt-5 text-xs sm:text-sm font-semibold text-tiger-flame dark:text-orange-400">Proses Pengujian</p>
+                    <p class="mt-1 text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-950 dark:text-white tabular-nums">{{ $metrics['sedang_diuji'] }}</p>
+                    <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Aktif di Panel Hasil Uji</p>
                 </div>
             </div>
         </section>
@@ -91,7 +91,7 @@
                       class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
                     <div class="relative sm:w-80">
                         <label for="quick-scan-input" class="sr-only">Scan / Ketik Nomor Tiket</label>
-                        <svg class="pointer-events-none absolute left-3 top-[11px] h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <svg class="pointer-events-none absolute left-3 top-[11px] h-4 w-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m3-8v8m4-8v8m3-8v8" />
                         </svg>
                         <input id="quick-scan-input"
@@ -232,7 +232,7 @@
         </section>
 
         <!-- Queue Table -->
-        <section class="bg-white border border-gray-200" aria-labelledby="antrean-heading">
+        <section class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800" aria-labelledby="antrean-heading">
             @php
                 $isTugasSaya = !empty($tugasSaya);
                 $baseTabParams = array_filter([
@@ -250,25 +250,25 @@
                 });
             @endphp
 
-            <div class="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4 border-b border-gray-200 px-5 sm:px-7 pt-5">
+            <div class="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4 border-b border-gray-200 dark:border-gray-800 px-5 sm:px-7 pt-5">
                 <div class="pb-1 xl:pb-3">
-                    <h2 id="antrean-heading" class="text-base font-bold tracking-tight text-gray-950">Daftar Tiket Masuk &amp; Antrean Lab</h2>
-                    <p class="text-xs text-gray-500 mt-0.5">Tahap 1: Terima sampel fisik / verifikasi digital &rarr; Tahap 2: Proses ke mesin uji.</p>
+                    <h2 id="antrean-heading" class="text-base font-bold tracking-tight text-gray-950 dark:text-white">Daftar Tiket Masuk &amp; Antrean Lab</h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Tahap 1: Terima sampel fisik / verifikasi digital &rarr; Tahap 2: Proses ke mesin uji.</p>
                 </div>
 
                 <div class="flex flex-col lg:flex-row lg:items-end lg:justify-end gap-3 lg:gap-5">
                     <div class="flex overflow-x-auto no-scrollbar" role="tablist" aria-label="Filter status antrean">
                         <a href="{{ route('laboran.antrean.index', array_merge(['status' => 'all'], $baseTabParams)) }}"
                            role="tab" aria-selected="{{ $statusFilter === 'all' ? 'true' : 'false' }}" class="tu-tab">
-                            Semua <span class="tu-mono text-xs text-gray-400">{{ $metrics['total'] }}</span>
+                            Semua <span class="tu-mono text-xs text-gray-400 dark:text-gray-500">{{ $metrics['total'] }}</span>
                         </a>
                         <a href="{{ route('laboran.antrean.index', array_merge(['status' => 'menunggu'], $baseTabParams)) }}"
                            role="tab" aria-selected="{{ $statusFilter === 'menunggu' ? 'true' : 'false' }}" class="tu-tab">
-                            Menunggu Verifikasi <span class="tu-mono text-xs text-gray-400">{{ $metrics['menunggu'] }}</span>
+                            Menunggu Verifikasi <span class="tu-mono text-xs text-gray-400 dark:text-gray-500">{{ $metrics['menunggu'] }}</span>
                         </a>
                         <a href="{{ route('laboran.antrean.index', array_merge(['status' => 'antrean'], $baseTabParams)) }}"
                            role="tab" aria-selected="{{ $statusFilter === 'antrean' ? 'true' : 'false' }}" class="tu-tab">
-                            Dalam Antrean <span class="tu-mono text-xs text-gray-400">{{ $metrics['antrean'] }}</span>
+                            Dalam Antrean <span class="tu-mono text-xs text-gray-400 dark:text-gray-500">{{ $metrics['antrean'] }}</span>
                         </a>
                     </div>
 
@@ -287,10 +287,11 @@
                             @if ($isTugasSaya)
                                 <input type="hidden" name="tugas_saya" value="1">
                             @endif
-                            <svg class="pointer-events-none absolute left-3 top-[11px] h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <label for="antrean-search-input" class="sr-only">Cari tiket, sampel, mesin</label>
+                            <svg class="pointer-events-none absolute left-3 top-[11px] h-4 w-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/>
                             </svg>
-                            <input type="search" name="q" value="{{ $search }}" class="tu-input !py-2 !pl-9 !text-sm" placeholder="Cari tiket, sampel, mesin" autocomplete="off">
+                            <input id="antrean-search-input" type="search" name="q" value="{{ $search }}" dusk="antrean-search-input" class="tu-input !py-2 !pl-9 !text-sm" placeholder="Cari tiket, sampel, mesin" autocomplete="off">
                         </form>
 
                         @if ($isTugasSaya || $search !== '' || $statusFilter !== 'all')
@@ -305,11 +306,11 @@
             </div>
 
             @if ($isTugasSaya)
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-red-200 bg-red-50 px-5 sm:px-7 py-2.5 text-xs text-red-800" dusk="banner-tugas-saya">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 px-5 sm:px-7 py-2.5 text-xs text-red-800 dark:text-red-300" dusk="banner-tugas-saya">
                     <p class="font-medium">
                         Filter aktif: hanya menampilkan tiket yang ditugaskan kepada Anda (<strong class="font-bold">{{ Auth::user()->displayName() }}</strong>).
                     </p>
-                    <a href="{{ route('laboran.antrean.index', $toggleTugasSayaParams) }}" class="font-semibold text-racing-red hover:underline">
+                    <a href="{{ route('laboran.antrean.index', $toggleTugasSayaParams) }}" class="font-semibold text-racing-red dark:text-red-400 hover:underline">
                         Tampilkan Semua Antrean
                     </a>
                 </div>
@@ -318,7 +319,7 @@
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm" dusk="table-antrean">
                     <thead>
-                        <tr class="border-b border-gray-100 tu-eyebrow !text-[10px] text-gray-400">
+                        <tr class="border-b border-gray-100 dark:border-gray-800 tu-eyebrow !text-[10px] text-gray-400 dark:text-gray-500">
                             <th scope="col" class="px-5 sm:px-7 py-3 font-medium">Tiket &amp; Tanggal Uji</th>
                             <th scope="col" class="px-3 py-3 font-medium">Sampel &amp; Pemohon</th>
                             <th scope="col" class="px-3 py-3 font-medium">Instrumen &amp; Bentuk</th>
@@ -327,29 +328,29 @@
                             <th scope="col" class="px-5 sm:px-7 py-3 font-medium text-right">Tindakan</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100">
+                    <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                         @forelse ($tiketList as $tiket)
-                            <tr class="lu-row no-anim" dusk="row-antrean-{{ $tiket->nomor_tiket }}">
+                            <tr class="lu-row no-anim hover:bg-gray-50/60 dark:hover:bg-gray-800/40 transition-colors" dusk="row-antrean-{{ $tiket->nomor_tiket }}">
                                 <td class="px-5 sm:px-7 py-4 align-top whitespace-nowrap">
-                                    <a href="{{ route('pengajuan.show', $tiket->nomor_tiket) }}" class="tu-mono text-sm font-bold text-racing-red hover:underline block">
+                                    <a href="{{ route('pengajuan.show', $tiket->nomor_tiket) }}" class="tu-mono text-sm font-bold text-racing-red dark:text-red-400 hover:underline block">
                                         {{ $tiket->nomor_tiket }}
                                     </a>
-                                    <p class="tu-mono text-[11px] text-gray-500 mt-0.5">
+                                    <p class="tu-mono text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                                         {{ $tiket->tanggal_uji ? $tiket->tanggal_uji->format('d M Y') : '-' }}
                                     </p>
                                     <a href="{{ route('pengajuan.show', $tiket->nomor_tiket) }}#diskusi-heading"
                                        dusk="btn-diskusi-{{ $tiket->nomor_tiket }}"
-                                       class="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-400 hover:text-racing-red mt-1">
+                                       class="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-600 dark:text-gray-400 hover:text-racing-red dark:hover:text-red-400 mt-1 transition-colors">
                                         <span>Diskusi Tiket</span>
                                         <span aria-hidden="true">&rarr;</span>
                                     </a>
                                 </td>
                                 <td class="px-3 py-4 align-top">
-                                    <p class="font-semibold text-gray-950">{{ $tiket->nama_sampel }}</p>
-                                    <p class="text-xs text-gray-500 mt-0.5">{{ $tiket->nama_pemohon }} &middot; {{ $tiket->fakultas }}</p>
+                                    <p class="font-semibold text-gray-950 dark:text-white">{{ $tiket->nama_sampel }}</p>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{{ $tiket->nama_pemohon }} &middot; {{ $tiket->fakultas }}</p>
                                     @if ($tiket->jenis_sampel === 'digital' && $tiket->tautan_file_cloud)
                                         <a href="{{ $tiket->tautan_file_cloud }}" target="_blank" rel="noopener noreferrer"
-                                           class="inline-flex items-center gap-1 text-xs font-semibold text-racing-red hover:underline mt-1">
+                                           class="inline-flex items-center gap-1 text-xs font-semibold text-racing-red dark:text-red-400 hover:underline mt-1">
                                             <span>Buka Berkas Cloud</span>
                                             <span aria-hidden="true">&rarr;</span>
                                         </a>
@@ -375,8 +376,8 @@
                                     @endif
                                 </td>
                                 <td class="px-3 py-4 align-top">
-                                    <p class="font-medium text-gray-900">{{ $tiket->instrumen }}</p>
-                                    <p class="text-xs text-gray-500 mt-0.5">{{ $tiket->laboratorium }}</p>
+                                    <p class="font-medium text-gray-900 dark:text-gray-100">{{ $tiket->instrumen }}</p>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{{ $tiket->laboratorium }}</p>
                                     <div class="mt-1.5">
                                         @if ($tiket->jenis_sampel === 'digital')
                                             <span class="tu-chip tu-chip--mint">Berkas Digital</span>
@@ -407,7 +408,7 @@
                                                     {{ $assignedPic->displayName() }}{{ $isAssignedToMe ? ' (Saya)' : '' }}
                                                 </span>
                                             @else
-                                                <span dusk="pic-badge-{{ $tiket->nomor_tiket }}" class="text-xs text-gray-500">
+                                                <span dusk="pic-badge-{{ $tiket->nomor_tiket }}" class="text-xs text-gray-500 dark:text-gray-400">
                                                     Belum ditugaskan
                                                 </span>
                                             @endif
@@ -524,16 +525,16 @@
                                             </button>
                                         </div>
                                     @else
-                                        <span class="text-xs text-gray-500">Tidak ada tindakan</span>
+                                        <span class="text-xs text-gray-500 dark:text-gray-400">Tidak ada tindakan</span>
                                     @endif
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-6 py-12 text-center text-sm text-gray-500">
+                                <td colspan="6" class="px-6 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
                                     @if ($isTugasSaya)
-                                        <p class="font-medium text-gray-700">Belum ada tiket aktif yang ditugaskan kepada Anda.</p>
-                                        <a href="{{ route('laboran.antrean.index', $toggleTugasSayaParams) }}" class="inline-block mt-2 text-xs font-semibold text-racing-red hover:underline">
+                                        <p class="font-medium text-gray-700 dark:text-gray-200">Belum ada tiket aktif yang ditugaskan kepada Anda.</p>
+                                        <a href="{{ route('laboran.antrean.index', $toggleTugasSayaParams) }}" class="inline-block mt-2 text-xs font-semibold text-racing-red dark:text-red-400 hover:underline">
                                             Tampilkan Semua Antrean
                                         </a>
                                     @else
