@@ -165,6 +165,8 @@ class Pbi02SuspendAkunTest extends TestCase
         $allPage->assertOk()
             ->assertSee($pemohonAktif->nama_lengkap)
             ->assertSee($pemohonSuspend->nama_lengkap)
+            ->assertSee('minlength="5"', false)
+            ->assertSee('Minimal 5 karakter')
             ->assertSee('dark:bg-gray-900', false)
             ->assertSee('dark:text-white', false)
             ->assertDontSee('<style', false);

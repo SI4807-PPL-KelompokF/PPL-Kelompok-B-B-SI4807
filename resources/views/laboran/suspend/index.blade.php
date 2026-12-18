@@ -256,7 +256,7 @@
 
                 <div>
                     <label for="alasan_suspend" class="tu-label">Catatan Alasan Penangguhan <span class="text-racing-red dark:text-red-400">*</span></label>
-                    <textarea id="alasan_suspend" name="alasan_suspend" rows="3" required dusk="input-alasan-suspend"
+                    <textarea id="alasan_suspend" name="alasan_suspend" rows="3" required minlength="5" dusk="input-alasan-suspend"
                               placeholder="Tuliskan detail pelanggaran yang dilakukan pemohon..." class="tu-input"></textarea>
                     <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">Minimal 5 karakter; ditampilkan pada banner peringatan akun Pemohon.</p>
                 </div>

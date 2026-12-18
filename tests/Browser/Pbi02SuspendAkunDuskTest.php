@@ -77,6 +77,7 @@ class Pbi02SuspendAkunDuskTest extends DuskTestCase
                 $browser->waitFor('@modal-tangguhkan', 10)
                     ->assertVisible('@modal-tangguhkan')
                     ->assertAttribute('@input-alasan-suspend', 'required', 'true')
+                    ->assertAttribute('@input-alasan-suspend', 'minlength', '5')
                     ->assertSeeIn('#modal-pemohon-info', $pemohon->nama_lengkap);
 
                 // Alasan kosong ditahan oleh validasi HTML5 browser
@@ -84,7 +85,7 @@ class Pbi02SuspendAkunDuskTest extends DuskTestCase
                 $browser->pause(200)
                     ->assertVisible('@modal-tangguhkan');
 
-                // Uji tombol Escape menutup modal lalu buka ulang untuk validasi panjang minimal server
+                // Uji tombol Escape menutup modal lalu buka ulang untuk validasi panjang minimal
                 $browser->keys('@input-alasan-suspend', '{escape}')
                     ->waitUntilMissing('@modal-tangguhkan', 10);
 
@@ -94,6 +95,13 @@ class Pbi02SuspendAkunDuskTest extends DuskTestCase
                     ->clear('@input-alasan-suspend')
                     ->type('@input-alasan-suspend', 'abc');
 
+                // Browser (minlength="5") menahan input kurang dari 5 karakter sebelum form dikirim
+                $this->jsClick($browser, '@btn-konfirmasi-suspend');
+                $browser->pause(200)
+                    ->assertVisible('@modal-tangguhkan');
+
+                // Jika validasi browser dilewati, validasi server-side tetap menolak alasan < 5 karakter
+                $browser->script("document.getElementById('form-suspend').setAttribute('novalidate', 'novalidate');");
                 $this->jsClick($browser, '@btn-konfirmasi-suspend');
 
                 $browser->waitFor('@suspend-error-banner', 15)
