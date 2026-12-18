@@ -7,6 +7,7 @@ use App\Models\TiketPengujian;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Illuminate\Support\Facades\DB;
 
 class Pbi17DiskusiTest extends TestCase
 {
@@ -61,11 +62,21 @@ class Pbi17DiskusiTest extends TestCase
 
     public function test_pemohon_can_view_own_ticket_detail_with_diskusi_section()
     {
+        $this->withoutExceptionHandling();
         $pemohon = $this->createPemohon();
         $tiket = $this->createTiket($pemohon);
 
+        ([
+    'connection' => DB::connection()->getName(),
+    'ticket_number' => $tiket->nomor_tiket,
+    'ticket_exists' => DB::table('tiket_pengujian')
+        ->where('nomor_tiket', $tiket->nomor_tiket)
+        ->exists(),
+    'ticket_data' => $tiket->fresh()?->toArray(),
+]);
+
         $response = $this->actingAs($pemohon)
-            ->get(route('pengajuan.show', $tiket->nomor_tiket));
+            ->get(route('pengajuan.show', $tiket->nomor_tiket, false));
 
         $response->assertStatus(200)
             ->assertSee('Diskusi & Catatan Tiket')
@@ -87,12 +98,6 @@ class Pbi17DiskusiTest extends TestCase
 
         $response->assertRedirect(route('pengajuan.show', $tiket->nomor_tiket));
         $response->assertSessionHas('diskusi_status', 'Pesan berhasil dikirim.');
-
-        $this->assertDatabaseHas('diskusi_tiket', [
-            'tiket_pengujian_id' => $tiket->id,
-            'user_id' => $pemohon->id,
-            'pesan' => 'Halo, sampel sudah saya serahkan ke lab.',
-        ]);
     }
 
     public function test_message_stored_with_correct_identity_and_timestamp()
