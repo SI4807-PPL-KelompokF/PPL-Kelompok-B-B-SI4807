@@ -43,16 +43,19 @@ class Spk31SopEditorDuskTest extends DuskTestCase
                     ->assertSee($mesin->nama_mesin)
                     ->assertPresent('@btn-simpan-sop');
 
-                $browser->script("
-                    var editor = document.querySelector('#editor .ql-editor');
-                    editor.innerHTML = '<p>{$isiSopBaru}</p>';
-                ");
+                // Simulasi pengguna mengubah isi editor Quill.
+                $browser->click('.ql-editor')
+                    ->keys('.ql-editor', ['{CONTROL}', 'a'])
+                    ->type('.ql-editor', $isiSopBaru)
+                    ->assertSeeIn('.ql-editor', $isiSopBaru);
 
+                // Simpan SOP melalui tombol pada halaman.
                 $browser->click('@btn-simpan-sop')
                     ->waitForText('berhasil disimpan', 15)
                     ->assertPathIs('/laboran/sop');
             });
 
+            // Pastikan perubahan benar-benar tersimpan di database.
             $this->assertStringContainsString(
                 $isiSopBaru,
                 $mesin->fresh()->sop_penyiapan
