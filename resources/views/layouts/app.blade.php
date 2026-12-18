@@ -171,37 +171,43 @@
                             @endif
                         @else
                             <div class="flex items-center gap-2 sm:gap-3">
+                                @php
+                                    $navUser = Auth::user();
+                                    $navAvatarUrl = $navUser->avatarUrl();
+                                @endphp
                                 @if (Route::has('profil.show'))
                                     <a href="{{ route('profil.show') }}"
                                        dusk="nav-user-profile"
                                        title="Profil Saya"
                                        class="hidden sm:inline-flex items-center gap-2 rounded-lg px-2 py-1 border transition-colors {{ request()->routeIs('profil.*') ? 'border-racing-red bg-red-50/70 dark:bg-red-950/30 dark:border-red-800/60' : 'border-transparent hover:bg-gray-100 hover:border-gray-200 dark:hover:bg-gray-800/70 dark:hover:border-gray-700' }}">
-                                        <span class="hidden lg:inline text-sm font-medium text-gray-700 dark:text-gray-200 max-w-[160px] truncate">
-                                            {{ Auth::user()->displayName() }}
+                                        <span dusk="nav-user-avatar" class="relative inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-red-50 text-xs font-bold text-[#800000] dark:border-gray-700 dark:bg-red-950/70 dark:text-red-200" aria-hidden="true">
+                                            @if ($navAvatarUrl)
+                                                <img src="{{ $navAvatarUrl }}" alt="Foto Profil {{ $navUser->displayName() }}" class="h-full w-full object-cover">
+                                            @else
+                                                {{ $navUser->initials() }}
+                                            @endif
                                         </span>
-                                        <span dusk="header-role-badge" class="inline-flex tu-chip {{ Auth::user()->roleChipClass() }}">
-                                            {{ Auth::user()->roleLabel() }}
+                                        <span class="hidden lg:inline text-sm font-medium text-gray-800 dark:text-gray-100 max-w-[160px] truncate">
+                                            {{ $navUser->displayName() }}
+                                        </span>
+                                        <span dusk="header-role-badge" class="inline-flex tu-chip {{ $navUser->roleChipClass() }}">
+                                            {{ $navUser->roleLabel() }}
                                         </span>
                                     </a>
                                 @else
-                                    <span class="hidden lg:inline text-sm font-medium text-gray-700 max-w-[160px] truncate">
-                                        {{ Auth::user()->displayName() }}
+                                    <span dusk="nav-user-avatar" class="hidden sm:inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-red-50 text-xs font-bold text-[#800000] dark:border-gray-700 dark:bg-red-950/70 dark:text-red-200" aria-hidden="true">
+                                        @if ($navAvatarUrl)
+                                            <img src="{{ $navAvatarUrl }}" alt="Foto Profil {{ $navUser->displayName() }}" class="h-full w-full object-cover">
+                                        @else
+                                            {{ $navUser->initials() }}
+                                        @endif
                                     </span>
-                                    <span dusk="header-role-badge" class="hidden sm:inline-flex tu-chip {{ Auth::user()->roleChipClass() }}">
-                                        {{ Auth::user()->roleLabel() }}
+                                    <span class="hidden lg:inline text-sm font-medium text-gray-800 dark:text-gray-100 max-w-[160px] truncate">
+                                        {{ $navUser->displayName() }}
                                     </span>
-                                @endif
-                                @if (Route::has('password.change.edit'))
-                                    <a href="{{ route('password.change.edit') }}"
-                                       dusk="nav-change-password"
-                                       title="Ubah Kata Sandi"
-                                       aria-label="Ubah Kata Sandi"
-                                       class="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors {{ request()->routeIs('password.change.*') ? 'border-racing-red bg-red-50 text-racing-red' : 'border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-950' }}">
-                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                                            <rect x="4" y="11" width="16" height="10" rx="2"/>
-                                            <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke-linecap="round"/>
-                                        </svg>
-                                    </a>
+                                    <span dusk="header-role-badge" class="hidden sm:inline-flex tu-chip {{ $navUser->roleChipClass() }}">
+                                        {{ $navUser->roleLabel() }}
+                                    </span>
                                 @endif
                                 @if (Route::has('notifications.index'))
                                     @php
@@ -421,14 +427,8 @@
                             </a>
                         @endif
                         @if (Route::has('notifications.index'))
-                            <a href="{{ route('notifications.index') }}" dusk="mobile-nav-notifications" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold {{ request()->routeIs('notifications.*') ? 'text-racing-red' : 'text-gray-900' }} transition-colors hover:text-tiger-flame">
+                            <a href="{{ route('notifications.index') }}" dusk="mobile-nav-notifications" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold {{ request()->routeIs('notifications.*') ? 'text-racing-red' : 'text-gray-900 dark:text-gray-100' }} transition-colors hover:text-tiger-flame">
                                 <span>Notifikasi ({{ (int) ($navUnreadNotificationCount ?? 0) }})</span>
-                                <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
-                            </a>
-                        @endif
-                        @if (Route::has('password.change.edit'))
-                            <a href="{{ route('password.change.edit') }}" dusk="mobile-nav-change-password" data-mobile-link class="py-2.5 flex items-center justify-between font-semibold {{ request()->routeIs('password.change.*') ? 'text-racing-red' : 'text-gray-900' }} transition-colors hover:text-tiger-flame">
-                                <span>Ubah Kata Sandi</span>
                                 <span class="text-xs text-gray-400" aria-hidden="true">&rarr;</span>
                             </a>
                         @endif
