@@ -233,7 +233,7 @@
                 <h3 id="modal-title" class="text-base font-bold text-gray-950 dark:text-white">Tangguhkan (Suspend) Akun Pemohon</h3>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Akses pengajuan akan dinonaktifkan sementara.</p>
             </div>
-            <button type="button" onclick="closeSuspendModal()" class="tu-icon-btn !w-8 !h-8" aria-label="Tutup modal">&times;</button>
+            <button type="button" dusk="btn-tutup-modal-suspend" onclick="closeSuspendModal()" class="tu-icon-btn !w-8 !h-8" aria-label="Tutup modal">&times;</button>
         </div>
 
         <form id="form-suspend" method="POST" action="">
@@ -255,14 +255,15 @@
                 </div>
 
                 <div>
-                    <label for="alasan_suspend" class="tu-label">Catatan Alasan Penangguhan <span class="text-racing-red">*</span></label>
-                    <textarea id="alasan_suspend" name="alasan_suspend" rows="3" required dusk="input-alasan-suspend"
+                    <label for="alasan_suspend" class="tu-label">Catatan Alasan Penangguhan <span class="text-racing-red dark:text-red-400">*</span></label>
+                    <textarea id="alasan_suspend" name="alasan_suspend" rows="3" required minlength="5" dusk="input-alasan-suspend"
                               placeholder="Tuliskan detail pelanggaran yang dilakukan pemohon..." class="tu-input"></textarea>
+                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">Minimal 5 karakter; ditampilkan pada banner peringatan akun Pemohon.</p>
                 </div>
             </div>
 
             <div class="px-6 py-4 bg-gray-50 dark:bg-gray-950/60 border-t border-gray-200 dark:border-gray-800 flex justify-end gap-2.5">
-                <button type="button" onclick="closeSuspendModal()" class="tu-btn tu-btn--ghost tu-btn--sm">Batal</button>
+                <button type="button" dusk="btn-batal-suspend" onclick="closeSuspendModal()" class="tu-btn tu-btn--ghost tu-btn--sm">Batal</button>
                 <button type="submit" dusk="btn-konfirmasi-suspend" class="tu-btn tu-btn--sm">Konfirmasi Suspend</button>
             </div>
         </form>

@@ -340,4 +340,214 @@ class Pbi10LaboranAntreanTest extends TestCase
             ->assertSee('Belum ada tiket aktif yang ditugaskan kepada Anda.')
             ->assertSee('Tampilkan Semua Antrean');
     }
+
+    public function test_pbi11_assign_unassign_pic_otorisasi_dan_filter_kombinasi_antrean(): void
+    {
+        $laboranA = User::factory()->create([
+            'name' => 'Galuh PIC A',
+            'nama_lengkap' => 'Galuh PIC A',
+            'email' => 'galuh.pbi11.qa@telkomuniversity.ac.id',
+            'role' => User::ROLE_LABORAN,
+        ]);
+        $laboranB = User::factory()->create([
+            'name' => 'Sari PIC B',
+            'nama_lengkap' => 'Sari PIC B',
+            'email' => 'sari.pbi11.qa@telkomuniversity.ac.id',
+            'role' => User::ROLE_LABORAN,
+        ]);
+        $pemohon = User::factory()->create([
+            'name' => 'Pemohon PBI11 QA',
+            'nama_lengkap' => 'Pemohon PBI11 QA',
+            'nomor_induk' => '102022400891',
+            'email' => 'pemohon.pbi11.qa@student.telkomuniversity.ac.id',
+            'role' => User::ROLE_PEMOHON,
+        ]);
+
+        $tiketTarget = TiketPengujian::create([
+            'nomor_tiket' => 'TLY-QA-PBI11-01',
+            'user_id' => $pemohon->id,
+            'nama_pemohon' => $pemohon->displayName(),
+            'nim_nip' => $pemohon->nomor_induk,
+            'fakultas' => 'Fakultas Rekayasa Industri (FRI)',
+            'prodi' => 'S1 Sistem Informasi',
+            'nama_sampel' => 'Komposit Alumina Khusus',
+            'jenis_sampel' => 'fisik',
+            'instrumen' => 'SEM-EDX Analyzer',
+            'laboratorium' => 'Lab Material Maju',
+            'status' => TiketPengujian::STATUS_MENUNGGU,
+            'tanggal_uji' => now()->toDateString(),
+            'submitted_at' => now(),
+        ]);
+
+        $tiketLain = TiketPengujian::create([
+            'nomor_tiket' => 'TLY-QA-PBI11-02',
+            'user_id' => $pemohon->id,
+            'laboran_in_charge' => $laboranA->id,
+            'nama_pemohon' => $pemohon->displayName(),
+            'nim_nip' => $pemohon->nomor_induk,
+            'fakultas' => 'Fakultas Informatika (FIF)',
+            'prodi' => 'S1 Informatika',
+            'nama_sampel' => 'Dataset Uji Lainnya',
+            'jenis_sampel' => 'digital',
+            'tautan_file_cloud' => 'https://drive.google.com/drive/folders/pbi11-qa-02',
+            'instrumen' => 'Cluster Komputasi',
+            'laboratorium' => 'Lab Komputasi',
+            'status' => TiketPengujian::STATUS_DALAM_ANTREAN,
+            'tanggal_uji' => now()->toDateString(),
+            'submitted_at' => now(),
+        ]);
+
+        // Pemohon dilarang mengubah PIC Laboran
+        $this->actingAs($pemohon)
+            ->post(route('laboran.antrean.assign-pic', $tiketTarget->nomor_tiket), [
+                'laboran_in_charge' => $laboranA->id,
+            ])
+            ->assertForbidden();
+
+        // Assign ke laboranB lalu ambil alih oleh laboranA
+        $this->actingAs($laboranA)
+            ->post(route('laboran.antrean.assign-pic', $tiketTarget->nomor_tiket), [
+                'laboran_in_charge' => $laboranB->id,
+            ])
+            ->assertRedirect(route('laboran.antrean.index'));
+
+        $this->assertSame($laboranB->id, $tiketTarget->fresh()->laboran_in_charge);
+
+        $this->actingAs($laboranA)
+            ->post(route('laboran.antrean.assign-pic', $tiketTarget->nomor_tiket), [
+                'laboran_in_charge' => $laboranA->id,
+                'status' => 'menunggu',
+                'q' => 'Alumina',
+                'tugas_saya' => 1,
+            ])
+            ->assertRedirect(route('laboran.antrean.index', [
+                'status' => 'menunggu',
+                'q' => 'Alumina',
+                'tugas_saya' => 1,
+            ]));
+
+        $this->assertDatabaseHas('audit_trails', [
+            'tiket_pengujian_id' => $tiketTarget->id,
+            'aksi' => 'TUGASKAN_PIC',
+        ]);
+
+        // Filter kombinasi status + q + tugas_saya hanya menampilkan tiketTarget & mendukung Dark Mode
+        $this->actingAs($laboranA)
+            ->get(route('laboran.antrean.index', [
+                'status' => 'menunggu',
+                'q' => 'Alumina',
+                'tugas_saya' => 1,
+            ]))
+            ->assertOk()
+            ->assertSee($tiketTarget->nomor_tiket)
+            ->assertDontSee('dusk="row-antrean-' . $tiketLain->nomor_tiket . '"', false)
+            ->assertSee('dark:bg-gray-900', false)
+            ->assertSee('dark:text-white', false)
+            ->assertDontSee('<style', false);
+
+        // Kosongkan PIC kembali -> hilang dari daftar Tugas Saya Saja
+        $this->actingAs($laboranA)
+            ->post(route('laboran.antrean.assign-pic', $tiketTarget->nomor_tiket), [
+                'laboran_in_charge' => '',
+                'tugas_saya' => 1,
+            ])
+            ->assertRedirect(route('laboran.antrean.index', ['tugas_saya' => 1]));
+
+        $this->assertNull($tiketTarget->fresh()->laboran_in_charge);
+
+        $this->actingAs($laboranA)
+            ->get(route('laboran.antrean.index', ['tugas_saya' => 1]))
+            ->assertOk()
+            ->assertDontSee('dusk="row-antrean-' . $tiketTarget->nomor_tiket . '"', false)
+            ->assertSee($tiketLain->nomor_tiket);
+    }
+
+    public function test_pbi12_penolakan_sampel_dalam_antrean_tampil_di_home_tanpa_notifikasi_ganda(): void
+    {
+        $laboran = User::factory()->create([
+            'name' => 'Galuh Reject QA',
+            'nama_lengkap' => 'Galuh Reject QA',
+            'email' => 'galuh.pbi12.qa@telkomuniversity.ac.id',
+            'role' => User::ROLE_LABORAN,
+        ]);
+        $pemohon = User::factory()->create([
+            'name' => 'Pemohon PBI12 QA',
+            'nama_lengkap' => 'Pemohon PBI12 QA',
+            'nomor_induk' => '102022400892',
+            'email' => 'pemohon.pbi12.qa@student.telkomuniversity.ac.id',
+            'role' => User::ROLE_PEMOHON,
+        ]);
+
+        $tiketAntrean = TiketPengujian::create([
+            'nomor_tiket' => 'TLY-QA-PBI12-01',
+            'user_id' => $pemohon->id,
+            'nama_pemohon' => $pemohon->displayName(),
+            'nim_nip' => $pemohon->nomor_induk,
+            'fakultas' => 'Fakultas Rekayasa Industri (FRI)',
+            'prodi' => 'S1 Sistem Informasi',
+            'nama_sampel' => 'Larutan Uji Kontaminasi',
+            'jenis_sampel' => 'fisik',
+            'instrumen' => 'Spectrometer ICP-OES',
+            'laboratorium' => 'Lab Kimia Analisis',
+            'status' => TiketPengujian::STATUS_DALAM_ANTREAN,
+            'received_at' => now()->subHour(),
+            'tanggal_uji' => now()->toDateString(),
+            'submitted_at' => now()->subHours(2),
+        ]);
+
+        // Alasan kosong/spasi saja ditolak validasi dan status tidak berubah
+        $this->actingAs($laboran)
+            ->from(route('laboran.antrean.index'))
+            ->post(route('laboran.antrean.tolak', $tiketAntrean->nomor_tiket), [
+                'alasan_penolakan' => '   ',
+            ])
+            ->assertRedirect(route('laboran.antrean.index'))
+            ->assertSessionHasErrors('alasan_penolakan');
+
+        $this->assertSame(TiketPengujian::STATUS_DALAM_ANTREAN, $tiketAntrean->fresh()->status);
+
+        // Tolak dari status Dalam Antrean dengan mempertahankan filter tugas_saya/status
+        $alasan = 'Konsentrasi sampel di luar rentang kalibrasi instrumen ICP-OES.';
+        $this->actingAs($laboran)
+            ->post(route('laboran.antrean.tolak', $tiketAntrean->nomor_tiket), [
+                'alasan_penolakan' => $alasan,
+                'status' => 'antrean',
+            ])
+            ->assertRedirect(route('laboran.antrean.index', ['status' => 'antrean']))
+            ->assertSessionHas('status');
+
+        $tiketAntrean->refresh();
+        $this->assertSame(TiketPengujian::STATUS_DITOLAK, $tiketAntrean->status);
+        $this->assertSame($alasan, $tiketAntrean->alasan_penolakan);
+        $this->assertNotNull($tiketAntrean->rejected_at);
+
+        $this->assertDatabaseHas('audit_trails', [
+            'tiket_pengujian_id' => $tiketAntrean->id,
+            'aksi' => AuditTrail::AKSI_TOLAK_SAMPEL,
+            'status_lama' => TiketPengujian::STATUS_DALAM_ANTREAN,
+            'status_baru' => TiketPengujian::STATUS_DITOLAK,
+        ]);
+
+        // Notifikasi penolakan hanya dikirim satu kali oleh TiketPengujian::booted()
+        $this->assertSame(1, $pemohon->notifications()->count());
+
+        // Tiket yang ditolak keluar dari baris tabel antrean aktif Laboran
+        $this->actingAs($laboran)
+            ->get(route('laboran.antrean.index'))
+            ->assertOk()
+            ->assertDontSee('dusk="row-antrean-' . $tiketAntrean->nomor_tiket . '"', false);
+
+        // Pemohon melihat status Ditolak & alasan penolakan jelas di /home serta detail tiket
+        $this->actingAs($pemohon)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee($tiketAntrean->nomor_tiket)
+            ->assertSee('dusk="alasan-penolakan-' . $tiketAntrean->nomor_tiket . '"', false)
+            ->assertSee($alasan);
+
+        $this->actingAs($pemohon)
+            ->get(route('pengajuan.show', $tiketAntrean->nomor_tiket))
+            ->assertOk()
+            ->assertSee($alasan);
+    }
 }
